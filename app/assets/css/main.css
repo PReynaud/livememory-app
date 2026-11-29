@@ -222,17 +222,17 @@ html {
   position: absolute;
   inset: -25%;
   pointer-events: none;
-  opacity: 0.22;
-  filter: blur(72px);
+  opacity: 0.46;
+  filter: blur(64px);
   animation: lm-sound-wave-drift 22s ease-in-out infinite alternate;
 }
 
 .lm-sound-wave__glow--cyan {
-  background: radial-gradient(42% 48% at 22% 68%, color-mix(in oklch, var(--focus) 55%, transparent), transparent 72%);
+  background: radial-gradient(46% 54% at 22% 68%, color-mix(in oklch, var(--focus) 74%, transparent), transparent 68%);
 }
 
 .lm-sound-wave__glow--pink {
-  background: radial-gradient(40% 52% at 78% 62%, color-mix(in oklch, #FF4D8A 48%, transparent), transparent 70%);
+  background: radial-gradient(44% 56% at 78% 62%, color-mix(in oklch, #FF4D8A 70%, transparent), transparent 66%);
   animation-duration: 26s;
   animation-delay: -6s;
 }
@@ -245,24 +245,24 @@ html {
   align-items: flex-end;
   justify-content: center;
   gap: clamp(10px, 3.2vw, 26px);
-  height: 62%;
+  height: 74%;
   padding-inline: clamp(12px, 6vw, 72px);
-  mask-image: linear-gradient(to top, black 0%, black 52%, transparent 100%);
-  filter: blur(44px);
-  opacity: 0.32;
+  mask-image: linear-gradient(to top, black 0%, black 62%, transparent 100%);
+  filter: blur(36px);
+  opacity: 0.58;
 }
 
 .lm-sound-wave__bar {
   --lm-wave-phase: 1;
   flex: 1 1 0;
   max-width: 3.25rem;
-  min-height: 14vh;
-  height: calc(22vh + (var(--lm-wave-phase) * 1.4vh));
+  min-height: 18vh;
+  height: calc(28vh + (var(--lm-wave-phase) * 1.6vh));
   border-radius: 9999px;
   background: linear-gradient(
     to top,
-    color-mix(in oklch, var(--focus) 62%, transparent),
-    color-mix(in oklch, #FF4D8A 52%, transparent) 55%,
+    color-mix(in oklch, var(--focus) 78%, transparent),
+    color-mix(in oklch, #FF4D8A 72%, transparent) 52%,
     transparent 100%
   );
   transform-origin: center bottom;
@@ -273,8 +273,8 @@ html {
 .lm-sound-wave__bar:nth-child(odd) {
   background: linear-gradient(
     to top,
-    color-mix(in oklch, #FF4D8A 58%, transparent),
-    color-mix(in oklch, var(--focus) 48%, transparent) 50%,
+    color-mix(in oklch, #FF4D8A 76%, transparent),
+    color-mix(in oklch, var(--focus) 68%, transparent) 48%,
     transparent 100%
   );
 }
