@@ -222,18 +222,18 @@ html {
   position: absolute;
   inset: -25%;
   pointer-events: none;
-  opacity: 0.46;
-  filter: blur(64px);
-  animation: lm-sound-wave-drift 22s ease-in-out infinite alternate;
+  opacity: 0.34;
+  filter: blur(68px);
+  animation: lm-sound-wave-drift 26s ease-in-out infinite alternate;
 }
 
 .lm-sound-wave__glow--cyan {
-  background: radial-gradient(46% 54% at 22% 68%, color-mix(in oklch, var(--focus) 74%, transparent), transparent 68%);
+  background: radial-gradient(44% 52% at 22% 68%, color-mix(in oklch, var(--focus) 65%, transparent), transparent 70%);
 }
 
 .lm-sound-wave__glow--pink {
-  background: radial-gradient(44% 56% at 78% 62%, color-mix(in oklch, #FF4D8A 70%, transparent), transparent 66%);
-  animation-duration: 26s;
+  background: radial-gradient(42% 54% at 78% 62%, color-mix(in oklch, #FF4D8A 60%, transparent), transparent 68%);
+  animation-duration: 32s;
   animation-delay: -6s;
 }
 
@@ -245,36 +245,36 @@ html {
   align-items: flex-end;
   justify-content: center;
   gap: clamp(10px, 3.2vw, 26px);
-  height: 74%;
+  height: 68%;
   padding-inline: clamp(12px, 6vw, 72px);
-  mask-image: linear-gradient(to top, black 0%, black 62%, transparent 100%);
-  filter: blur(36px);
-  opacity: 0.58;
+  mask-image: linear-gradient(to top, black 0%, black 58%, transparent 100%);
+  filter: blur(40px);
+  opacity: 0.45;
 }
 
 .lm-sound-wave__bar {
   --lm-wave-phase: 1;
   flex: 1 1 0;
   max-width: 3.25rem;
-  min-height: 18vh;
-  height: calc(28vh + (var(--lm-wave-phase) * 1.6vh));
+  min-height: 16vh;
+  height: calc(25vh + (var(--lm-wave-phase) * 1.5vh));
   border-radius: 9999px;
   background: linear-gradient(
     to top,
-    color-mix(in oklch, var(--focus) 78%, transparent),
-    color-mix(in oklch, #FF4D8A 72%, transparent) 52%,
+    color-mix(in oklch, var(--focus) 70%, transparent),
+    color-mix(in oklch, #FF4D8A 62%, transparent) 52%,
     transparent 100%
   );
   transform-origin: center bottom;
-  animation: lm-sound-wave-bar 9s ease-in-out infinite alternate;
+  animation: lm-sound-wave-bar 11s ease-in-out infinite alternate;
   animation-delay: calc(var(--lm-wave-phase) * -0.65s);
 }
 
 .lm-sound-wave__bar:nth-child(odd) {
   background: linear-gradient(
     to top,
-    color-mix(in oklch, #FF4D8A 76%, transparent),
-    color-mix(in oklch, var(--focus) 68%, transparent) 48%,
+    color-mix(in oklch, #FF4D8A 66%, transparent),
+    color-mix(in oklch, var(--focus) 58%, transparent) 48%,
     transparent 100%
   );
 }
@@ -286,22 +286,22 @@ html {
 
 @keyframes lm-sound-wave-drift {
   from {
-    transform: translate3d(-3%, 2%, 0) scale(1);
+    transform: translate3d(-9%, 6%, 0) scale(0.96);
   }
 
   to {
-    transform: translate3d(3%, -2%, 0) scale(1.04);
+    transform: translate3d(9%, -6%, 0) scale(1.1);
   }
 }
 
 @keyframes lm-sound-wave-bar {
   from {
-    transform: scaleY(0.55);
-    opacity: 0.72;
+    transform: scaleY(0.38);
+    opacity: 0.78;
   }
 
   to {
-    transform: scaleY(1.12);
+    transform: scaleY(1.38);
     opacity: 1;
   }
 }
