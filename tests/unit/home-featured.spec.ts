@@ -296,9 +296,9 @@ describe('Home Live Pulse hero', () => {
     expect(home).toMatch(/variant="memory"/);
   });
 
-  it('keeps the atmosphere decorative and removes it under reduced motion', () => {
+  it('keeps the hero card anatomy without a local atmosphere layer', () => {
     const card = read('app/components/AppEventCard.vue');
-    expect(card).toMatch(/class="lm-hero-atmosphere"\s+aria-hidden="true"/);
+    expect(card).not.toMatch(/lm-hero-atmosphere/);
     expect(card).toMatch(/AppDateStack/);
     expect(card).toMatch(/:end-date="stackEndDate"/);
     expect(card).toMatch(/data-variant/);
@@ -307,11 +307,6 @@ describe('Home Live Pulse hero', () => {
     const stack = read('app/components/AppDateStack.vue');
     expect(stack).toMatch(/aria-hidden="true"/);
     expect(stack).toMatch(/formatDateStack/);
-
-    const css = read('app/assets/css/main.css');
-    expect(css).toMatch(/\.lm-hero-atmosphere\s*\{[^}]*radial-gradient/);
-    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-    expect(reduced).toMatch(/\.lm-hero-atmosphere\s*\{\s*display:\s*none;/);
   });
 });
 

@@ -66,10 +66,11 @@ useSeoMeta({
 </script>
 
 <template>
-  <UApp>
+  <UApp class="relative isolate">
+    <AppSoundWave />
     <div
       v-if="showAppChrome"
-      class="min-h-dvh bg-default"
+      class="relative z-[1] min-h-dvh"
     >
       <AppGlassNav />
       <UMain class="pb-[calc(var(--chrome-safe)+16px)] lg:pb-8 lg:pl-24">
@@ -82,11 +83,14 @@ useSeoMeta({
       <AppEditEventSheet />
       <AppAiChatSheet />
     </div>
-    <template v-else>
+    <div
+      v-else
+      class="relative z-[1] min-h-dvh"
+    >
       <AppHeader />
       <UMain>
         <NuxtPage />
       </UMain>
-    </template>
+    </div>
   </UApp>
 </template>

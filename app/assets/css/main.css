@@ -209,25 +209,100 @@ html {
   border-color: color-mix(in oklch, var(--focus) 16%, var(--border));
 }
 
-.lm-hero-atmosphere {
-  position: absolute;
-  inset: -20%;
-  z-index: -1;
+.lm-sound-wave {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
   pointer-events: none;
-  background:
-    radial-gradient(40% 55% at 82% 78%, color-mix(in oklch, #FF4D8A 42%, transparent), transparent 70%),
-    radial-gradient(40% 50% at 18% 22%, color-mix(in oklch, var(--focus) 22%, transparent), transparent 70%),
-    radial-gradient(35% 45% at 55% 92%, color-mix(in oklch, #A78BFA 34%, transparent), transparent 70%);
-  animation: lm-pulse-drift 18s ease-in-out infinite alternate;
+  overflow: hidden;
+  background-color: var(--bg);
 }
 
-@keyframes lm-pulse-drift {
+.lm-sound-wave__glow {
+  position: absolute;
+  inset: -25%;
+  pointer-events: none;
+  opacity: 0.34;
+  filter: blur(68px);
+  animation: lm-sound-wave-drift 26s ease-in-out infinite alternate;
+}
+
+.lm-sound-wave__glow--cyan {
+  background: radial-gradient(44% 52% at 22% 68%, color-mix(in oklch, var(--focus) 65%, transparent), transparent 70%);
+}
+
+.lm-sound-wave__glow--pink {
+  background: radial-gradient(42% 54% at 78% 62%, color-mix(in oklch, #FF4D8A 60%, transparent), transparent 68%);
+  animation-duration: 32s;
+  animation-delay: -6s;
+}
+
+.lm-sound-wave__bands {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(10px, 3.2vw, 26px);
+  height: 68%;
+  padding-inline: clamp(12px, 6vw, 72px);
+  mask-image: linear-gradient(to top, black 0%, black 58%, transparent 100%);
+  filter: blur(40px);
+  opacity: 0.45;
+}
+
+.lm-sound-wave__bar {
+  --lm-wave-phase: 1;
+  flex: 1 1 0;
+  max-width: 3.25rem;
+  min-height: 16vh;
+  height: calc(25vh + (var(--lm-wave-phase) * 1.5vh));
+  border-radius: 9999px;
+  background: linear-gradient(
+    to top,
+    color-mix(in oklch, var(--focus) 70%, transparent),
+    color-mix(in oklch, #FF4D8A 62%, transparent) 52%,
+    transparent 100%
+  );
+  transform-origin: center bottom;
+  animation: lm-sound-wave-bar 11s ease-in-out infinite alternate;
+  animation-delay: calc(var(--lm-wave-phase) * -0.65s);
+}
+
+.lm-sound-wave__bar:nth-child(odd) {
+  background: linear-gradient(
+    to top,
+    color-mix(in oklch, #FF4D8A 66%, transparent),
+    color-mix(in oklch, var(--focus) 58%, transparent) 48%,
+    transparent 100%
+  );
+}
+
+.lm-sound-wave--paused .lm-sound-wave__bar,
+.lm-sound-wave--paused .lm-sound-wave__glow {
+  animation-play-state: paused;
+}
+
+@keyframes lm-sound-wave-drift {
   from {
-    transform: translate3d(-4%, -3%, 0);
+    transform: translate3d(-9%, 6%, 0) scale(0.96);
   }
 
   to {
-    transform: translate3d(4%, 3%, 0);
+    transform: translate3d(9%, -6%, 0) scale(1.1);
+  }
+}
+
+@keyframes lm-sound-wave-bar {
+  from {
+    transform: scaleY(0.38);
+    opacity: 0.78;
+  }
+
+  to {
+    transform: scaleY(1.38);
+    opacity: 1;
   }
 }
 
@@ -523,8 +598,9 @@ html {
     transition: none;
   }
 
-  .lm-hero-atmosphere {
-    display: none;
+  .lm-sound-wave__bar,
+  .lm-sound-wave__glow {
+    animation: none;
   }
 
   .lm-header-icon,
