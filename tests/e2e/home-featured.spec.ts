@@ -460,7 +460,7 @@ test('keeps an in-progress festival in Coming up and Last night', async ({
   await expect(lastNight.getByText('Phoenix')).toBeVisible();
 });
 
-test('leads Home with a hero that fits a long artist name and drops the atmosphere under reduced motion', async ({
+test('leads Home with a hero that fits a long artist name and keeps the site wave under reduced motion', async ({
   authenticatedPage,
   account
 }) => {
@@ -483,7 +483,7 @@ test('leads Home with a hero that fits a long artist name and drops the atmosphe
   await expect(hero.getByRole('link')).toContainText(longArtist);
   await expect(featured.locator('[data-variant="default"]')).toContainText('Second Night');
   await expect(hero.locator('.lm-date-stack')).toBeVisible();
-  await expect(hero.locator('.lm-hero-atmosphere')).toBeVisible();
+  await expect(authenticatedPage.getByTestId('sound-wave')).toBeVisible();
 
   const overflow = await authenticatedPage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -491,6 +491,6 @@ test('leads Home with a hero that fits a long artist name and drops the atmosphe
   expect(heroBox?.width ?? 0).toBeLessThanOrEqual(390);
 
   await authenticatedPage.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(hero.locator('.lm-hero-atmosphere')).toBeHidden();
+  await expect(authenticatedPage.getByTestId('sound-wave')).toBeVisible();
   await expect(hero.getByRole('link')).toContainText(longArtist);
 });

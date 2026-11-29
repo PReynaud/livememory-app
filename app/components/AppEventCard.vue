@@ -137,11 +137,6 @@ const eventPath = computed(() => `/e/${props.event.id}`);
     :data-featured="featured ? 'true' : 'false'"
     :data-variant="variant ?? 'default'"
   >
-    <div
-      v-if="isHero"
-      class="lm-hero-atmosphere"
-      aria-hidden="true"
-    />
     <div :class="stackDate ? 'flex items-start gap-3' : ''">
       <div
         v-if="stackDate"
