@@ -149,7 +149,7 @@ describe('add concert sheet open/close state', () => {
     const stageItems = sheet.slice(sheet.indexOf('const stageItems ='), sheet.indexOf('const eventItems ='));
 
     expect(sheet).toMatch(/v-if="!isNewFestival"/);
-    expect(sheet).toMatch(/label="Stage or Scene"/);
+    expect(sheet).toMatch(/label="Stage or Scene"[\s\S]{0,80}description="Optional"/);
     expect(sheet).toMatch(/placeholder="Venue or stage"/);
     expect(sheet).toMatch(/placeholder="City"/);
     expect(sheet).toMatch(/label="City"/);
@@ -195,7 +195,8 @@ describe('add concert sheet open/close state', () => {
     const addUi = addSheet.slice(addSheet.indexOf('const slideoverUi ='), addSheet.indexOf('</script>'));
     const editUi = editSheet.slice(editSheet.indexOf('const slideoverUi ='), editSheet.indexOf('</script>'));
 
-    expect(addSheet).toMatch(/:label="saveLabel"[\s\S]*?class="h-11 flex-1 justify-center rounded-full ring-2"/);
+    expect(addSheet).toMatch(/:label="saveLabel"[\s\S]*?class="h-11 w-full flex-1 justify-center rounded-full ring-2"/);
+    expect(addSheet).toMatch(/flex w-full flex-col gap-3 sm:flex-row sm:items-center/);
     expect(addSheet).toMatch(/label="Attach"[\s\S]*?justify-center/);
     expect(addSheet).toMatch(/label="Create"[\s\S]*?justify-center/);
     expect(addUi).toMatch(/overlay: 'bg-elevated\/0'/);
@@ -214,5 +215,48 @@ describe('add concert sheet open/close state', () => {
     expect(editUi).toMatch(/max-w-\[calc\(var\(--max-w\)-24px\)\]/);
     expect(editUi).toMatch(/lg:left-\[calc\(50%-14rem\)\]/);
     expect(editUi).toMatch(/lg:w-\[28rem\]/);
+  });
+});
+
+describe('Live Pulse sheets', () => {
+  const css = readFileSync(resolve(process.cwd(), 'app/assets/css/main.css'), 'utf8');
+  const rule = (selector: string) => {
+    const start = css.indexOf(`${selector} {`);
+    return css.slice(start, css.indexOf('}', start));
+  };
+
+  it('uses token text instead of white literals', () => {
+    for (const file of ['app/components/AppAddConcertSheet.vue', 'app/components/AppEditEventSheet.vue']) {
+      const sheet = readFileSync(resolve(process.cwd(), file), 'utf8');
+      expect(sheet, file).not.toMatch(/text-white/);
+      expect(sheet, file).toMatch(/text-\[var\(--fg\)\]/);
+    }
+  });
+
+  it('builds sheet, panels, and wells on navy surfaces with the border token', () => {
+    expect(css).toMatch(/--sheet-glass:\s*color-mix\(in oklch, var\(--surface\)/);
+    expect(css).toMatch(/--panel-glass:\s*color-mix\(in oklch, var\(--surface-alt\)/);
+    expect(css).toMatch(/--well-border:\s*var\(--border\)/);
+    expect(rule('.lm-sheet-shell')).toMatch(/border: 1px solid var\(--border\)/);
+    expect(rule('.lm-form-panel')).toMatch(/border: 1px solid var\(--border\)/);
+    expect(rule('.lm-form-panel-artist')).toMatch(/var\(--surface-alt\)/);
+  });
+
+  it('gives sheet fields the cyan focus ring instead of the pink primary ring', () => {
+    const appConfig = readFileSync(resolve(process.cwd(), 'app/app.config.ts'), 'utf8');
+    for (const component of ['input', 'inputMenu', 'select', 'textarea']) {
+      expect(appConfig, component).toMatch(new RegExp(`${component}: fieldFocus`));
+    }
+    expect(appConfig).toMatch(/focus-visible:ring-\(color:--focus\)/);
+    expect(appConfig).toMatch(/outline-\(color:--focus\)\/25/);
+  });
+
+  it('fills the selected option chip and festival day pink with black text', () => {
+    const pressed = rule('.lm-option-chip[aria-pressed="true"]');
+    expect(pressed).toMatch(/background: #FF4D8A/);
+    expect(pressed).toMatch(/color: #000/);
+
+    const addSheet = readFileSync(resolve(process.cwd(), 'app/components/AppAddConcertSheet.vue'), 'utf8');
+    expect(addSheet).toMatch(/concertDate === day\s*\n\s*\? 'border-primary bg-primary text-black'/);
   });
 });

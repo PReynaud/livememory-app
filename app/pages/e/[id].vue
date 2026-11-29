@@ -9,6 +9,7 @@ import { COPY_LINK_FAILED } from '@/utils/copy-link';
 import { LINK_COPIED, shareEventLink } from '@/utils/share-event';
 import { formatEventDateLabel } from '@/utils/event-dates';
 import {
+  dayConcertCountLabel,
   formatConcertClock,
   formatConcertDayLabel,
   groupConcertsByDate,
@@ -46,6 +47,21 @@ const loadFailed = computed(() => {
 });
 
 const billGroups = computed(() => groupConcertsByDate(currentConcerts.value));
+const collapsedDays = ref(new Set<string>());
+const canCollapseDays = computed(() => {
+  return currentEvent.value?.kind === 'festival' && billGroups.value.length > 1;
+});
+const isDayOpen = (date: string) => !collapsedDays.value.has(date);
+const toggleDay = (date: string) => {
+  const next = new Set(collapsedDays.value);
+  if (next.has(date)) {
+    next.delete(date);
+  } else {
+    next.add(date);
+  }
+
+  collapsedDays.value = next;
+};
 const showDayHeaders = computed(() => {
   if (!currentEvent.value) {
     return false;
@@ -71,10 +87,20 @@ const eventLead = computed(() => {
   return [formatEventDateLabel(currentEvent.value), currentEvent.value.place].filter(Boolean).join(' · ');
 });
 const showNightGoingChip = computed(() => {
-  return currentEvent.value?.kind === 'single_night' && hasConcerts.value;
+  return currentEvent.value?.kind === 'single_night' && hasConcerts.value && !nightIsPast.value;
 });
 const nightIsPast = computed(() => {
   return hasConcerts.value && currentConcerts.value.every(row => eventsStore.concertIsPast(row));
+});
+const ownerNotes = computed(() => {
+  if (!isOwner.value) {
+    return [];
+  }
+
+  return currentConcerts.value.filter(concert => Boolean(concert.notes?.trim()));
+});
+const compactNote = computed(() => {
+  return currentConcerts.value.length === 1 ? ownerNotes.value[0]?.notes?.trim() ?? '' : '';
 });
 const concertCountLabel = computed(() => {
   const count = currentConcerts.value.length;
@@ -98,6 +124,7 @@ const loadEvent = async (id: string) => {
   confirmLeave.value = false;
   leaveError.value = '';
   hasLeft.value = false;
+  collapsedDays.value = new Set();
   if (!id) {
     hasResolved.value = true;
     return;
@@ -209,14 +236,36 @@ const leaveThisEvent = async () => {
 <template>
   <UContainer class="py-8 max-w-3xl space-y-5">
     <template v-if="currentEvent">
-      <header class="space-y-0">
-        <p class="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
-          {{ eventKindLabel }}
-        </p>
+      <header class="lm-event-header space-y-3">
         <div class="flex items-start justify-between gap-3">
-          <h1 class="min-w-0 flex-1 text-[34px] font-bold tracking-tight leading-[1.1]">
-            {{ currentEvent.name }}
-          </h1>
+          <div class="min-w-0 flex-1">
+            <p class="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+              {{ eventKindLabel }}
+            </p>
+            <div class="flex items-start justify-between gap-3">
+              <h1 class="min-w-0 text-[34px] font-bold tracking-tight leading-[1.1] [overflow-wrap:anywhere]">
+                {{ currentEvent.name }}
+              </h1>
+              <AppDateStack
+                class="shrink-0"
+                :date="currentEvent.start_date"
+                :end-date="currentEvent.end_date"
+                size="lg"
+              />
+            </div>
+            <p
+              v-if="currentEvent.place"
+              class="mt-2 flex max-w-[44ch] items-start gap-1.5 text-[15px] leading-[1.45] text-muted"
+            >
+              <UIcon
+                name="i-lucide-map-pin"
+                class="mt-[3px] size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span>{{ currentEvent.place }}</span>
+            </p>
+            <span class="sr-only">{{ formatEventDateLabel(currentEvent) }}</span>
+          </div>
           <div class="lm-header-actions">
             <button
               v-if="isOwner"
@@ -247,9 +296,13 @@ const leaveThisEvent = async () => {
             </button>
           </div>
         </div>
-        <p class="mt-2 max-w-[40ch] text-[15px] leading-[1.45] text-muted">
-          {{ eventLead }}
-        </p>
+        <AppAttendanceChip
+          v-if="showNightGoingChip"
+          :status="eventsStore.eventGoingStatus(currentEvent.id)"
+          :is-past="nightIsPast"
+          :disabled="eventsStore.isEventGoingBusy(currentEvent.id)"
+          @click="void eventsStore.cycleEventGoing(currentEvent.id)"
+        />
       </header>
 
       <section
@@ -264,13 +317,6 @@ const leaveThisEvent = async () => {
             Bill
           </h2>
           <div class="flex shrink-0 items-center gap-2.5">
-            <AppAttendanceChip
-              v-if="showNightGoingChip"
-              :status="eventsStore.eventGoingStatus(currentEvent.id)"
-              :is-past="nightIsPast"
-              :disabled="eventsStore.isEventGoingBusy(currentEvent.id)"
-              @click="void eventsStore.cycleEventGoing(currentEvent.id)"
-            />
             <span
               class="inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 text-xs font-semibold tabular-nums"
               :aria-label="concertCountLabel"
@@ -296,13 +342,38 @@ const leaveThisEvent = async () => {
               :key="group.date"
               :class="index > 0 ? 'mt-3 border-t border-[var(--hairline)] pt-3' : ''"
             >
+              <button
+                v-if="canCollapseDays"
+                type="button"
+                class="flex w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent px-0.5 text-left"
+                :class="isDayOpen(group.date) ? 'mb-2' : ''"
+                :aria-expanded="isDayOpen(group.date)"
+                :aria-controls="`bill-day-${group.date}`"
+                @click="toggleDay(group.date)"
+              >
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                  <UIcon
+                    :name="isDayOpen(group.date) ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+                    class="size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {{ formatConcertDayLabel(group.date) }}
+                </span>
+                <span class="text-[11px] font-semibold tabular-nums text-muted">
+                  {{ dayConcertCountLabel(group.concerts.length) }}
+                </span>
+              </button>
               <p
-                v-if="showDayHeaders"
+                v-else-if="showDayHeaders"
                 class="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted"
               >
                 {{ formatConcertDayLabel(group.date) }}
               </p>
-              <div class="space-y-2">
+              <div
+                v-show="!canCollapseDays || isDayOpen(group.date)"
+                :id="canCollapseDays ? `bill-day-${group.date}` : undefined"
+                class="space-y-2"
+              >
                 <div
                   v-for="concert in group.concerts"
                   :key="concert.id"
@@ -324,6 +395,13 @@ const leaveThisEvent = async () => {
                     >
                       {{ concertMeta(concert) }}
                     </p>
+                    <p
+                      v-if="isOwner && concert.notes && currentConcerts.length > 1"
+                      class="mt-1 line-clamp-2 text-[13px] leading-snug text-muted"
+                      data-testid="event-row-note"
+                    >
+                      {{ concert.notes }}
+                    </p>
                   </button>
                   <div
                     v-else
@@ -339,8 +417,15 @@ const leaveThisEvent = async () => {
                       {{ concertMeta(concert) }}
                     </p>
                   </div>
+                  <AppSeenToggle
+                    v-if="eventsStore.concertIsPast(concert)"
+                    :seen="eventsStore.concertSeen(concert)"
+                    :artist="concert.artist"
+                    :disabled="eventsStore.isAttendanceBusy(concert.id)"
+                    @click="void eventsStore.toggleSeen(concert)"
+                  />
                   <AppAttendanceChip
-                    v-if="currentEvent.kind === 'festival'"
+                    v-else-if="currentEvent.kind === 'festival'"
                     :status="eventsStore.attendanceStatus(concert.id)"
                     :is-past="eventsStore.concertIsPast(concert)"
                     :disabled="eventsStore.isAttendanceBusy(concert.id)"
@@ -350,6 +435,25 @@ const leaveThisEvent = async () => {
               </div>
             </div>
           </template>
+        </div>
+      </section>
+
+      <section
+        v-if="isOwner && compactNote"
+        class="space-y-3"
+        data-testid="event-notes"
+        aria-labelledby="event-notes-heading"
+      >
+        <h2
+          id="event-notes-heading"
+          class="px-0.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted"
+        >
+          My notes
+        </h2>
+        <div class="lm-card p-4">
+          <p class="whitespace-pre-line text-[15px] leading-[1.5]">
+            {{ compactNote }}
+          </p>
         </div>
       </section>
 

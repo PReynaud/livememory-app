@@ -6,7 +6,7 @@ export { EVENTS_LIST_WINDOW } from '#shared/domain/concerts';
 export { splitEventsForConcerts };
 
 export type ListTab = 'upcoming' | 'past';
-export type AttendanceMap = Record<string, 'going' | 'attended' | null | undefined>;
+export type AttendanceMap = Record<string, 'going' | 'attended' | 'missed' | null | undefined>;
 
 export type ConcertListFilterState = {
   ids: string[];
@@ -234,4 +234,25 @@ export const filterEventsByConcertFilters = (
 
 export const paginateConcertEvents = (events: EventRecord[], limit: number) => {
   return events.slice(0, Math.max(0, limit));
+};
+
+export type EventYearGroup = {
+  year: string;
+  events: EventRecord[];
+};
+
+export const groupEventsByYear = (events: EventRecord[]): EventYearGroup[] => {
+  const groups: EventYearGroup[] = [];
+
+  for (const event of events) {
+    const year = event.start_date.slice(0, 4);
+    const last = groups[groups.length - 1];
+    if (last && last.year === year) {
+      last.events.push(event);
+    } else {
+      groups.push({ year, events: [event] });
+    }
+  }
+
+  return groups;
 };
