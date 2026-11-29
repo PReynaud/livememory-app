@@ -86,6 +86,7 @@ authTest('stays on the festival form for inverted dates and missing required fie
   await sheet.getByLabel('Start date').fill('2026-08-22');
   await sheet.getByLabel('End date').fill('2026-08-20');
   await addSheetPlace(sheet).fill('Paris');
+  await addSheetPlace(sheet).press('Escape');
   await sheet.getByRole('button', { name: 'Save' }).click();
 
   await authExpect(authenticatedPage).toHaveURL(/\/home|\/concerts/);
