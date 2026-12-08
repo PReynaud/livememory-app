@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { navigateTo, useToast } from '#imports';
 import { storeToRefs } from 'pinia';
 import { useEditEventSheetStore } from '@/stores/edit-event-sheet';
@@ -88,7 +88,8 @@ const fillFromEvent = () => {
   venue.value = event.kind === 'single_night' ? currentStages.value[0]?.name ?? '' : '';
   stages.value = currentStages.value.map(stage => ({ id: stage.id, name: stage.name }));
   citySuggestions.value = [];
-  void loadVenues().finally(() => {
+  void loadVenues();
+  void nextTick(() => {
     filling = false;
   });
   concertDates.value = Object.fromEntries(
@@ -145,12 +146,13 @@ watch(place, async (next, previous) => {
     return;
   }
 
+  const venueAtChange = venue.value;
   const venues = await loadVenues();
-  if (isFestival.value || placeNameKey(place.value) !== placeNameKey(next)) {
+  if (isFestival.value || placeNameKey(place.value) !== placeNameKey(next) || venue.value !== venueAtChange) {
     return;
   }
 
-  if (venue.value.trim() && !hasPlaceName(venues, venue.value)) {
+  if (venueAtChange.trim() && !hasPlaceName(venues, venueAtChange)) {
     venue.value = '';
   }
 });

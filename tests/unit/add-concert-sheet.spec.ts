@@ -160,7 +160,9 @@ describe('add concert sheet open/close state', () => {
     expect(sheet).not.toMatch(/eventAllowsPlaceOverride/);
     expect(sheet).not.toMatch(/CATALOG_KIND\.(place|stage)/);
     expect(sheet).not.toMatch(/Stage or Scene/);
-    expect(placeWatch).toMatch(/hasPlaceName\(venues, stageName\.value\)/);
+    expect(placeWatch).toMatch(/const venueAtChange = stageName\.value;/);
+    expect(placeWatch).toMatch(/stageName\.value !== venueAtChange/);
+    expect(placeWatch).toMatch(/hasPlaceName\(venues, venueAtChange\)/);
     expect(placeWatch).toMatch(/stageName\.value = ''/);
     expect(stageItems).toMatch(/eventStages\.value\.map/);
     expect(stageItems).toMatch(/venueSuggestions/);

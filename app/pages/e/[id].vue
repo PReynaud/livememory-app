@@ -80,15 +80,20 @@ const billCtaLabel = computed(() => {
 const eventKindLabel = computed(() => {
   return currentEvent.value?.kind === 'festival' ? 'Festival' : 'Night';
 });
-const eventLead = computed(() => {
+const headerPlace = computed(() => {
   if (!currentEvent.value) {
     return '';
   }
 
   const venue = currentEvent.value.kind === 'single_night' ? eventsStore.currentStages[0]?.name : '';
-  return [formatEventDateLabel(currentEvent.value), formatVenueLine(venue, currentEvent.value.place)]
-    .filter(Boolean)
-    .join(' · ');
+  return formatVenueLine(venue, currentEvent.value.place);
+});
+const eventLead = computed(() => {
+  if (!currentEvent.value) {
+    return '';
+  }
+
+  return [formatEventDateLabel(currentEvent.value), headerPlace.value].filter(Boolean).join(' · ');
 });
 const showNightGoingChip = computed(() => {
   return currentEvent.value?.kind === 'single_night' && hasConcerts.value && !nightIsPast.value;
@@ -259,7 +264,7 @@ const leaveThisEvent = async () => {
               />
             </div>
             <p
-              v-if="currentEvent.place"
+              v-if="headerPlace"
               class="mt-2 flex max-w-[44ch] items-start gap-1.5 text-[15px] leading-[1.45] text-muted"
             >
               <UIcon
@@ -267,7 +272,7 @@ const leaveThisEvent = async () => {
                 class="mt-[3px] size-4 shrink-0"
                 aria-hidden="true"
               />
-              <span>{{ currentEvent.place }}</span>
+              <span data-testid="event-header-place">{{ headerPlace }}</span>
             </p>
             <span class="sr-only">{{ formatEventDateLabel(currentEvent) }}</span>
           </div>

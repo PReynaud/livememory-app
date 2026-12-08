@@ -380,12 +380,13 @@ watch(place, async (next, previous) => {
     return;
   }
 
+  const venueAtChange = stageName.value;
   const venues = await loadVenues();
-  if (!isNewNight.value || placeNameKey(place.value) !== placeNameKey(next)) {
+  if (!isNewNight.value || placeNameKey(place.value) !== placeNameKey(next) || stageName.value !== venueAtChange) {
     return;
   }
 
-  if (stageName.value.trim() && !hasPlaceName(venues, stageName.value)) {
+  if (venueAtChange.trim() && !hasPlaceName(venues, venueAtChange)) {
     stageName.value = '';
   }
 });
