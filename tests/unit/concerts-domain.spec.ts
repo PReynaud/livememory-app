@@ -105,6 +105,9 @@ const timedJustice: ConcertRecord = {
   place: 'Berlin'
 };
 
+const NIGHT_VENUE = 'Club';
+const nightVenueId = (eventId: string) => `venue-${eventId}`;
+
 const createMockConcertsClient = (options?: {
   events?: EventRecord[];
   concerts?: ConcertRecord[];
@@ -117,8 +120,23 @@ const createMockConcertsClient = (options?: {
   members?: EventMemberRecord[];
 }) => {
   const events = [...(options?.events ?? [])];
-  const concerts = [...(options?.concerts ?? [])];
   const stages = [...(options?.stages ?? [])];
+  // Mirrors the cities/venues migration: every night has its venue, and its concerts sit there.
+  for (const event of events) {
+    if (event.kind === 'single_night' && !stages.some(stage => stage.event_id === event.id)) {
+      stages.push({ id: nightVenueId(event.id), event_id: event.id, name: NIGHT_VENUE });
+    }
+  }
+  const nightVenueFor = (eventId: string) => {
+    const event = events.find(row => row.id === eventId);
+    return event?.kind === 'single_night'
+      ? stages.find(stage => stage.event_id === eventId) ?? null
+      : null;
+  };
+  const concerts = (options?.concerts ?? []).map((concert) => {
+    const venue = concert.stage_id ? null : nightVenueFor(concert.event_id);
+    return venue ? { ...concert, stage_id: venue.id, stage_name: venue.name } : concert;
+  });
   const members = [...(options?.members ?? [])];
   const concertInserts: Record<string, unknown>[] = [];
   const concertUpdates: Record<string, unknown>[] = [];
@@ -360,6 +378,10 @@ const createMockConcertsClient = (options?: {
                   return { data: null, error: options.concertInsertError };
                 }
 
+                const nightVenue = row.stage_id ? null : nightVenueFor(String(row.event_id));
+                if (nightVenue) {
+                  row = { ...row, stage_id: nightVenue.id, stage_name: nightVenue.name };
+                }
                 const created: ConcertRecord = {
                   id: `44444444-4444-4444-8444-${String(concerts.length).padStart(12, '0')}`,
                   event_id: String(row.event_id),
@@ -651,12 +673,12 @@ describe('createConcert', () => {
     const { client, attendanceInserts } = createMockConcertsClient({
       events: [{
         ...nightRow,
-        start_date: '2026-12-01',
-        end_date: '2026-12-01'
+        start_date: '2099-12-01',
+        end_date: '2099-12-01'
       }],
       concerts: [{
         ...timedJustice,
-        date: '2026-12-01',
+        date: '2099-12-01',
         time: null
       }],
       attendance: [{
@@ -670,7 +692,7 @@ describe('createConcert', () => {
     const result = await createConcert(client, {
       eventId: nightRow.id,
       artist: 'Fontaines D.C.',
-      date: '2026-12-01'
+      date: '2099-12-01'
     });
 
     expect(result.error).toBeNull();
@@ -749,22 +771,22 @@ describe('createConcert', () => {
     const { client, concertInserts } = createMockConcertsClient({
       events: [{
         ...nightRow,
-        start_date: '2026-12-01',
-        end_date: '2026-12-01'
+        start_date: '2099-12-01',
+        end_date: '2099-12-01'
       }]
     });
 
     const result = await createConcert(client, {
       eventId: nightRow.id,
       artist: 'Fontaines D.C.',
-      date: '2026-12-01'
+      date: '2099-12-01'
     });
 
     expect(result.error).toBeNull();
-    expect(result.data?.date).toBe('2026-12-01');
+    expect(result.data?.date).toBe('2099-12-01');
     expect(result.data?.time).toBeNull();
     expect(concertInserts[0]).toMatchObject({
-      date: '2026-12-01',
+      date: '2099-12-01',
       time: null
     });
   });
@@ -908,14 +930,14 @@ describe('createConcert', () => {
 
   it('creates a second Concert when the timed match is at a different Stage or Scene', async () => {
     const { client, concertInserts } = createMockConcertsClient({
-      events: [nightRow],
-      concerts: [{ ...timedJustice, stage_name: 'Olympia' }]
+      events: [festivalRow],
+      concerts: [{ ...timedJustice, event_id: festivalRow.id, date: '2026-08-20', place: 'Paris', stage_name: 'Olympia' }]
     });
 
     const result = await createConcert(client, {
-      eventId: nightRow.id,
+      eventId: festivalRow.id,
       artist: 'Justice',
-      date: '2026-08-18',
+      date: '2026-08-20',
       time: '20:15',
       stageName: 'Bataclan'
     });
@@ -1161,6 +1183,7 @@ describe('createConcert', () => {
       time: '20:15',
       newEvent: {
         kind: 'single_night',
+        venue: 'Club',
         name: 'Leftover Night',
         startDate: '2026-08-18',
         place: 'Berlin'
@@ -1187,6 +1210,7 @@ describe('createConcert', () => {
       time: '20:15',
       newEvent: {
         kind: 'single_night',
+        venue: 'Club',
         name: 'Race Night',
         startDate: '2026-08-18',
         place: 'Berlin'
@@ -1209,6 +1233,7 @@ describe('createConcert', () => {
       date: '2026-08-10',
       newEvent: {
         kind: 'single_night',
+        venue: 'Club',
         name: 'Club Night',
         startDate: '2026-08-10',
         place: 'Berlin'
@@ -1289,6 +1314,7 @@ describe('createConcert', () => {
       date: '2026-08-23',
       newEvent: {
         kind: 'single_night',
+        venue: 'Club',
         name: 'Club Night',
         startDate: '2026-08-10',
         place: 'Berlin'
@@ -1311,6 +1337,7 @@ describe('createConcert', () => {
       date: '2026-08-10',
       newEvent: {
         kind: 'single_night',
+        venue: 'Club',
         name: '  ',
         startDate: '2026-08-10',
         place: 'Berlin'
@@ -1320,7 +1347,7 @@ describe('createConcert', () => {
     expect(result.error).toBeNull();
     expect(result.data?.place).toBe('Berlin');
     expect(eventInserts[0]).toMatchObject({
-      name: 'Concerts on 10/08/2026 at Berlin'
+      name: 'Concerts on 10/08/2026 at Club, Berlin'
     });
     expect(concertInserts).toHaveLength(1);
   });
@@ -1375,6 +1402,7 @@ describe('createConcert', () => {
       date: '2026-08-10',
       newEvent: {
         kind: 'single_night',
+        venue: 'Club',
         name: 'Club Night',
         startDate: '2026-08-10',
         place: 'Berlin'
@@ -1406,7 +1434,8 @@ describe('createConcert', () => {
     const result = await createConcert(client, {
       artist: 'Justice',
       date: '2026-08-10',
-      place: 'Berlin'
+      place: 'Berlin',
+      stageName: 'Club'
     });
 
     expect(result.error).toBeNull();
@@ -1414,9 +1443,10 @@ describe('createConcert', () => {
     expect(result.data?.artist).toBe('Justice');
     expect(result.data?.date).toBe('2026-08-10');
     expect(result.data?.place).toBe('Berlin');
+    expect(result.data?.stage_name).toBe('Club');
     expect(eventInserts[0]).toMatchObject({
       kind: 'single_night',
-      name: 'Concerts on 10/08/2026 at Berlin',
+      name: 'Concerts on 10/08/2026 at Club, Berlin',
       start_date: '2026-08-10',
       end_date: '2026-08-10',
       place: 'Berlin'
@@ -1437,8 +1467,9 @@ describe('createConcert', () => {
 
     const result = await createConcert(client, {
       artist: 'Justice',
-      date: '2026-12-01',
+      date: '2099-12-01',
       place: 'Lyon',
+      stageName: 'Club',
       time: '21:00'
     });
 
@@ -1467,7 +1498,8 @@ describe('createConcert', () => {
     const result = await createConcert(client, {
       artist: 'Justice',
       date: '2026-08-10',
-      place: 'Berlin'
+      place: 'Berlin',
+      stageName: 'Club'
     });
 
     expect(result.data).toBeNull();
@@ -1496,7 +1528,8 @@ describe('createConcert', () => {
       artist: 'Justice',
       date: '2026-08-18',
       time: '20:15',
-      place: 'Berlin'
+      place: 'Berlin',
+      stageName: NIGHT_VENUE
     });
 
     expect(attached.outcome).toBe(CONCERT_IDENTITY.attached);
@@ -1504,6 +1537,103 @@ describe('createConcert', () => {
     expect(eventInserts).toHaveLength(0);
     expect(concertInserts).toHaveLength(0);
     expect(attendanceInserts).toHaveLength(0);
+  });
+});
+
+describe('night venue', () => {
+  it('refuses a transparent night without a Venue before any write', async () => {
+    const { client, eventInserts, concertInserts } = createMockConcertsClient();
+
+    const result = await createConcert(client, {
+      artist: 'Justice',
+      date: '2026-08-10',
+      place: 'Berlin'
+    });
+
+    expect(result.error).toEqual({
+      ruleId: CONCERT_RULE.requiredVenue,
+      message: CONCERT_RULE_MESSAGE.requiredVenue
+    });
+    expect(eventInserts).toHaveLength(0);
+    expect(concertInserts).toHaveLength(0);
+  });
+
+  it('refuses a New night without a Venue before any write', async () => {
+    const { client, eventInserts } = createMockConcertsClient();
+
+    const result = await createConcert(client, {
+      artist: 'Justice',
+      date: '2026-08-10',
+      newEvent: { kind: 'single_night', name: 'Club Night', startDate: '2026-08-10', place: 'Berlin' }
+    });
+
+    expect(result.error?.ruleId).toBe(CONCERT_RULE.requiredVenue);
+    expect(eventInserts).toHaveLength(0);
+  });
+
+  it('creates the New night Venue as its only stage and puts the Concert there', async () => {
+    const { client, stageInserts, concertInserts } = createMockConcertsClient();
+
+    const result = await createConcert(client, {
+      artist: 'Justice',
+      date: '2026-08-10',
+      newEvent: { kind: 'single_night', name: '', venue: 'Transbordeur', startDate: '2026-08-10', place: 'Villeurbanne' }
+    });
+
+    expect(result.error).toBeNull();
+    expect(stageInserts).toEqual([
+      { event_id: '33333333-3333-4333-8333-333333333333', name: 'Transbordeur' }
+    ]);
+    expect(concertInserts[0]).toMatchObject({ stage_name: 'Transbordeur', place: 'Villeurbanne' });
+  });
+
+  it('keeps the night Venue on an existing night even when another stage name is typed', async () => {
+    const { client, stageInserts, concertInserts } = createMockConcertsClient({
+      events: [nightRow]
+    });
+
+    const result = await createConcert(client, {
+      eventId: nightRow.id,
+      artist: 'Justice',
+      date: '2026-08-18',
+      stageName: 'Somewhere else'
+    });
+
+    expect(result.error).toBeNull();
+    expect(stageInserts).toHaveLength(0);
+    expect(concertInserts[0]).toMatchObject({ stage_id: nightVenueId(nightRow.id), stage_name: NIGHT_VENUE });
+  });
+
+  it('compares the inherited City without case or extra spaces', async () => {
+    const { client } = createMockConcertsClient({ events: [nightRow] });
+
+    const result = await createConcert(client, {
+      eventId: nightRow.id,
+      artist: 'Justice',
+      date: '2026-08-18',
+      place: '  berlin '
+    });
+
+    expect(result.error).toBeNull();
+    expect(result.data?.place).toBe('Berlin');
+  });
+
+  it('maps the venue-in-City refusal from the database', async () => {
+    const { client } = createMockConcertsClient({
+      concertInsertError: {
+        code: 'P0001',
+        message: 'Bataclan is a Venue in Paris. Choose Paris as the City and Bataclan as the Venue.'
+      }
+    });
+
+    const result = await createConcert(client, {
+      artist: 'Justice',
+      date: '2026-08-10',
+      newEvent: { kind: 'single_night', name: 'x', venue: 'Bataclan', startDate: '2026-08-10', place: 'Paris' }
+    });
+
+    expect(result.error?.ruleId).toBe(EVENT_RULE.requiredPlace);
+    expect(result.error?.message).toMatch(/Bataclan is a Venue in Paris/);
   });
 });
 
@@ -1605,17 +1735,26 @@ describe('updateConcert and deleteConcert', () => {
     });
   });
 
+  const festivalOlympia: EventStageRecord = { ...olympia, event_id: festivalRow.id };
+  const festivalValley: EventStageRecord = { ...valley, event_id: festivalRow.id };
+  const festivalJustice: ConcertRecord = {
+    ...stagedJustice,
+    event_id: festivalRow.id,
+    date: '2026-08-20',
+    place: 'Paris'
+  };
+
   it('renames Stage or Scene from a typed name even when the Concert already has stage_id', async () => {
     const { client, concertUpdates } = createMockConcertsClient({
-      events: [nightRow],
-      concerts: [stagedJustice],
-      stages: [olympia]
+      events: [festivalRow],
+      concerts: [festivalJustice],
+      stages: [festivalOlympia]
     });
 
     const result = await updateConcert(client, {
-      concertId: stagedJustice.id,
+      concertId: festivalJustice.id,
       artist: 'Justice',
-      date: '2026-08-18',
+      date: '2026-08-20',
       time: '20:15',
       stageName: 'Bataclan'
     });
@@ -1623,22 +1762,22 @@ describe('updateConcert and deleteConcert', () => {
     expect(result.error).toBeNull();
     expect(result.data?.stage_name).toBe('Bataclan');
     expect(result.data?.stage_id).toBeTruthy();
-    expect(result.data?.stage_id).not.toBe(olympia.id);
+    expect(result.data?.stage_id).not.toBe(festivalOlympia.id);
     expect(concertUpdates[0]).toMatchObject({ stage_name: 'Bataclan' });
-    expect(concertUpdates[0]?.stage_id).not.toBe(olympia.id);
+    expect(concertUpdates[0]?.stage_id).not.toBe(festivalOlympia.id);
   });
 
   it('clears Stage or Scene when the sheet submits an empty name', async () => {
     const clearedSetup = createMockConcertsClient({
-      events: [nightRow],
-      concerts: [stagedJustice],
-      stages: [olympia]
+      events: [festivalRow],
+      concerts: [festivalJustice],
+      stages: [festivalOlympia]
     });
 
     const cleared = await updateConcert(clearedSetup.client, {
-      concertId: stagedJustice.id,
+      concertId: festivalJustice.id,
       artist: 'Justice',
-      date: '2026-08-18',
+      date: '2026-08-20',
       time: '20:15',
       stageName: null
     });
@@ -1652,14 +1791,14 @@ describe('updateConcert and deleteConcert', () => {
     });
 
     const blankedSetup = createMockConcertsClient({
-      events: [nightRow],
-      concerts: [stagedJustice],
-      stages: [olympia]
+      events: [festivalRow],
+      concerts: [festivalJustice],
+      stages: [festivalOlympia]
     });
     const blanked = await updateConcert(blankedSetup.client, {
-      concertId: stagedJustice.id,
+      concertId: festivalJustice.id,
       artist: 'Justice',
-      date: '2026-08-18',
+      date: '2026-08-20',
       time: '20:15',
       stageName: '  '
     });
@@ -1671,27 +1810,27 @@ describe('updateConcert and deleteConcert', () => {
 
   it('clears or changes Stage or Scene from an explicit stageId without a typed name', async () => {
     const { client, concertUpdates } = createMockConcertsClient({
-      events: [nightRow],
-      concerts: [stagedJustice],
-      stages: [olympia, valley]
+      events: [festivalRow],
+      concerts: [festivalJustice],
+      stages: [festivalOlympia, festivalValley]
     });
 
     const moved = await updateConcert(client, {
-      concertId: stagedJustice.id,
+      concertId: festivalJustice.id,
       artist: 'Justice',
-      date: '2026-08-18',
+      date: '2026-08-20',
       time: '20:15',
-      stageId: valley.id
+      stageId: festivalValley.id
     });
 
     expect(moved.error).toBeNull();
-    expect(moved.data?.stage_id).toBe(valley.id);
+    expect(moved.data?.stage_id).toBe(festivalValley.id);
     expect(moved.data?.stage_name).toBe('Valley');
 
     const cleared = await updateConcert(client, {
-      concertId: stagedJustice.id,
+      concertId: festivalJustice.id,
       artist: 'Justice',
-      date: '2026-08-18',
+      date: '2026-08-20',
       time: '20:15',
       stageId: null
     });
@@ -1703,6 +1842,24 @@ describe('updateConcert and deleteConcert', () => {
       stage_id: null,
       stage_name: null
     });
+  });
+
+  it('keeps the night Venue when the sheet submits an empty stage', async () => {
+    const { client, concertUpdates } = createMockConcertsClient({
+      events: [nightRow],
+      concerts: [timedJustice]
+    });
+
+    const result = await updateConcert(client, {
+      concertId: timedJustice.id,
+      artist: 'Justice',
+      date: '2026-08-18',
+      time: '20:15',
+      stageName: null
+    });
+
+    expect(result.error).toBeNull();
+    expect(concertUpdates[0]).toMatchObject({ stage_id: nightVenueId(nightRow.id), stage_name: NIGHT_VENUE });
   });
 
   it('uses the submitted Stage or Scene for identity, not the inherited stage_id', async () => {
@@ -2345,25 +2502,44 @@ describe('moveConcert', () => {
     expect(okMove.data?.stage_id).toBe(mainStage.id);
   });
 
-  it('writes a submitted stageName onto the moved Concert', async () => {
-    const existing: ConcertRecord = { ...timedJustice, stage_id: null, stage_name: null };
+  it('writes a submitted stageName onto a Concert moved to a festival', async () => {
+    const existing: ConcertRecord = { ...timedJustice, date: '2026-08-20', place: 'Paris' };
     const { client, concertUpdates } = createMockConcertsClient({
-      events: [nightRow, otherNightRow],
+      events: [{ ...nightRow, start_date: '2026-08-20', end_date: '2026-08-20', place: 'Paris' }, festivalRow],
       concerts: [existing]
     });
 
     const result = await moveConcert(client, {
       concertId: existing.id,
-      targetEventId: otherNightRow.id,
+      targetEventId: festivalRow.id,
       stageName: 'Marché Gare'
     });
 
     expect(result.error).toBeNull();
     expect(result.data?.stage_name).toBe('Marché Gare');
     expect(concertUpdates[0]).toMatchObject({
-      event_id: otherNightRow.id,
+      event_id: festivalRow.id,
       stage_name: 'Marché Gare'
     });
+  });
+
+  it('puts a Concert moved onto another night at that night Venue', async () => {
+    const { client, concertUpdates } = createMockConcertsClient({
+      events: [nightRow, otherNightRow],
+      concerts: [timedJustice],
+      stages: [
+        { id: 'venue-a', event_id: nightRow.id, name: 'Transbordeur' },
+        { id: 'venue-b', event_id: otherNightRow.id, name: 'La Rayonne' }
+      ]
+    });
+
+    const result = await moveConcert(client, {
+      concertId: timedJustice.id,
+      targetEventId: otherNightRow.id
+    });
+
+    expect(result.error).toBeNull();
+    expect(concertUpdates[0]).toMatchObject({ event_id: otherNightRow.id, stage_id: 'venue-b', stage_name: 'La Rayonne' });
   });
 
   it('rejects a target Event the owner cannot see', async () => {
@@ -2434,7 +2610,7 @@ describe('concert date grouping', () => {
     expect(isCompactBill([friday, fridayTwo])).toBe(false);
     expect(isCompactBill([])).toBe(false);
     expect(formatConcertMetaLine(friday)).toBe('20/08/2026 · Paris · 20:15');
-    expect(formatConcertMetaLine(friday, 'Olympia')).toBe('20/08/2026 · Olympia · Paris · 20:15');
+    expect(formatConcertMetaLine(friday, 'Olympia')).toBe('20/08/2026 · Olympia, Paris · 20:15');
     expect(formatConcertMetaLine(saturday)).toBe('22/08/2026 · Paris');
     expect(eventNameDiffersFromArtist('Concerts on 20/08/2026 at Paris', 'The Last Dinner Party')).toBe(true);
     expect(eventNameDiffersFromArtist('Justice', 'justice')).toBe(false);

@@ -16,6 +16,8 @@ import {
   eventAllowsPlaceOverride,
   EVENT_RULE,
   EVENT_RULE_MESSAGE,
+  mapPlaceError,
+  placeNameKey,
   type CreateEventInput,
   type EventMemberRecord,
   type EventRecord,
@@ -32,6 +34,7 @@ export const CONCERT_RULE = {
   requiredEvent: 'required_event',
   requiredPlace: 'required_place',
   requiredStage: 'required_stage',
+  requiredVenue: 'required_venue',
   stageNotOnEvent: 'stage_not_on_event',
   dateOutsideEvent: 'date_outside_event',
   placeConflict: 'place_conflict',
@@ -44,8 +47,9 @@ export const CONCERT_RULE_MESSAGE = {
   requiredArtist: 'Artist is required.',
   requiredDate: 'Date is required.',
   requiredEvent: 'Event is required.',
-  requiredPlace: 'Place is required.',
+  requiredPlace: 'City is required.',
   requiredStage: 'Stage or Scene is required.',
+  requiredVenue: 'Venue is required.',
   stageNotOnEvent: 'Stage or Scene must be on this Event.',
   dateOutsideEvent: DATE_OUTSIDE_EVENT,
   placeConflict: 'This Place conflicts with the Event Place.',
@@ -77,11 +81,13 @@ export type ConcertRecord = {
   notes?: string | null;
   stage_id?: string | null;
   stage_name?: string | null;
+  venue_id?: string | null;
+  created_at?: string | null;
 };
 
 /** Columns `authenticated` may SELECT on `concerts` after notes moved to `concert_notes`. */
 export const CONCERT_VISIBLE_COLUMNS
-  = 'id,event_id,owner_id,artist,date,time,place,stage_id,stage_name' as const;
+  = 'id,event_id,owner_id,artist,date,time,place,stage_id,stage_name,venue_id,created_at' as const;
 
 export type CreateConcertResult = DomainResult<ConcertRecord> & {
   outcome: ConcertCreateOutcome | null;
@@ -353,13 +359,26 @@ const resolvePlaceAndStage = (
   const inheritedPlace = trim(event.place);
   const allowsOverride = eventAllowsPlaceOverride(event);
 
-  if (!allowsOverride && submittedPlace && submittedPlace !== inheritedPlace) {
+  if (!allowsOverride && submittedPlace && placeNameKey(submittedPlace) !== placeNameKey(inheritedPlace)) {
     return fail(CONCERT_RULE.placeConflict, CONCERT_RULE_MESSAGE.placeConflict);
   }
 
   const place = allowsOverride && submittedPlace ? submittedPlace : inheritedPlace;
   const stageId = trim(input.stageId) || null;
   const stageName = trim(input.stageName);
+
+  if (event.kind === 'single_night') {
+    const nightVenue = stages[0];
+    if (nightVenue) {
+      return ok({ place, stageId: nightVenue.id, stageName: nightVenue.name });
+    }
+
+    if (!stageName) {
+      return fail(CONCERT_RULE.requiredVenue, CONCERT_RULE_MESSAGE.requiredVenue);
+    }
+
+    return ok({ place, stageId: null, stageName });
+  }
 
   if (stageId) {
     const named = stages.find(stage => stage.id === stageId);
@@ -419,9 +438,10 @@ const ensureEventStage = async (
     .single();
 
   if (error || !data) {
+    const failure = error ?? { message: 'Failed to save Stage or Scene' };
     return {
       data: null,
-      error: persistFailed(error ?? { message: 'Failed to save Stage or Scene' })
+      error: mapPlaceError(failure) ?? persistFailed(failure)
     };
   }
 
@@ -446,7 +466,7 @@ const mapConcertKernelError = (error: QueryError): DomainError => {
     return { ruleId: EVENT_RULE.ownership, message: EVENT_RULE_MESSAGE.ownership };
   }
 
-  return persistFailed(error);
+  return mapPlaceError(error) ?? persistFailed(error);
 };
 
 const resolveEvent = async (
@@ -868,6 +888,19 @@ export const createConcert = async (
     };
   }
 
+  if (request.newEvent?.kind === 'single_night') {
+    const venue = trim(request.newEvent.venue) || trim(request.stageName);
+    if (!venue) {
+      return failCreate(CONCERT_RULE.requiredVenue, CONCERT_RULE_MESSAGE.requiredVenue);
+    }
+
+    request = {
+      ...request,
+      stageName: venue,
+      newEvent: { ...request.newEvent, venue }
+    };
+  }
+
   if (request.newEvent) {
     const plannedRange = eventRangeFromCreateInput(request.newEvent);
     if (plannedRange && !isDateInsideEvent(date, plannedRange)) {
@@ -927,9 +960,12 @@ export const createConcert = async (
     };
   }
 
+  const nightVenue = target.data.event?.kind === 'single_night'
+    ? (earlyStages.data ?? [])[0]?.name ?? null
+    : null;
   const draftStageName = request.newEvent?.kind === 'festival'
     ? null
-    : draftStageLabel(request, earlyStages.data ?? []);
+    : nightVenue ?? draftStageLabel(request, earlyStages.data ?? []);
 
   const candidatesResult = await listIdentityCandidates(
     client,
@@ -1369,10 +1405,21 @@ export const moveConcert = async (
     return { data: null, error: stagesResult.error };
   }
 
+  const sourceEvent = await resolveEvent(client, {
+    artist: existing.data.artist,
+    date: existing.data.date,
+    eventId: existing.data.event_id
+  });
+  if (sourceEvent.error) {
+    return { data: null, error: sourceEvent.error };
+  }
+
+  // A night venue does not follow the concert; a festival stage name does.
+  const carriedStageName = sourceEvent.data?.kind === 'festival' ? existing.data.stage_name : null;
   const placement = resolvePlaceAndStage(eventResult.data, stagesResult.data ?? [], {
     place: input.place === undefined ? existing.data.place : input.place,
-    stageId: input.stageId === undefined ? existing.data.stage_id : input.stageId,
-    stageName: input.stageName === undefined ? existing.data.stage_name : input.stageName
+    stageId: input.stageId === undefined ? null : input.stageId,
+    stageName: input.stageName === undefined ? carriedStageName : input.stageName
   });
   if (placement.error || !placement.data) {
     return { data: null, error: placement.error };
