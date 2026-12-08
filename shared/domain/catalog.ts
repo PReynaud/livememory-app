@@ -1,9 +1,7 @@
 export const CATALOG_MIN_QUERY = 3;
 
 export const CATALOG_KIND = {
-  artist: 'artist',
-  place: 'place',
-  stage: 'stage'
+  artist: 'artist'
 } as const;
 
 export type CatalogKind = (typeof CATALOG_KIND)[keyof typeof CATALOG_KIND];

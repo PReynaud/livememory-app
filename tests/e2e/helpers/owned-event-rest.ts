@@ -8,6 +8,25 @@ const restHeaders = (accessToken: string, anonKey: string) => ({
   'Prefer': 'return=representation'
 });
 
+export const E2E_NIGHT_VENUE = 'E2E Hall';
+
+export const addNightVenueRest = async (
+  supabaseUrl: string,
+  headers: Record<string, string>,
+  eventId: string,
+  venue = E2E_NIGHT_VENUE
+) => {
+  const response = await fetch(`${supabaseUrl}/rest/v1/event_stages`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ event_id: eventId, name: venue })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to create night venue: ${await response.text()}`);
+  }
+};
+
 export const signInRest = async (account: Pick<E2EAccount, 'email' | 'password'>) => {
   const supabaseUrl = (process.env.NUXT_PUBLIC_SUPABASE_URL || LOCAL_SUPABASE_URL).replace(/\/$/, '');
   const anonKey = process.env.NUXT_PUBLIC_SUPABASE_KEY || LOCAL_SUPABASE_ANON_KEY;
@@ -30,7 +49,14 @@ export const signInRest = async (account: Pick<E2EAccount, 'email' | 'password'>
 
 export const createOwnedEventRest = async (
   account: Pick<E2EAccount, 'email' | 'password'>,
-  input: { kind?: 'single_night' | 'festival'; name: string; start: string; end?: string; place: string }
+  input: {
+    kind?: 'single_night' | 'festival';
+    name: string;
+    start: string;
+    end?: string;
+    place: string;
+    venue?: string;
+  }
 ) => {
   const session = await signInRest(account);
   const response = await fetch(`${session.supabaseUrl}/rest/v1/events`, {
@@ -53,6 +79,10 @@ export const createOwnedEventRest = async (
   const id = rows[0]?.id;
   if (!id) {
     throw new Error('Failed to create event');
+  }
+
+  if ((input.kind ?? 'single_night') === 'single_night') {
+    await addNightVenueRest(session.supabaseUrl, session.headers, id, input.venue);
   }
 
   return { id, path: `/e/${id}` };

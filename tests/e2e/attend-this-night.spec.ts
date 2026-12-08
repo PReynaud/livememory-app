@@ -33,7 +33,7 @@ const createNightWithArtists = async (
 test('future night attend-all marks Going, later add inherits, clear stays unset', async ({ authenticatedPage }) => {
   await createNightWithArtists(authenticatedPage, {
     name: 'Club Night',
-    date: '2026-12-01',
+    date: '2099-12-01',
     place: 'Berlin',
     artists: ['Justice', 'Fontaines D.C.']
   });

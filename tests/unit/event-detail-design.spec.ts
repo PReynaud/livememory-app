@@ -11,7 +11,8 @@ describe('Event page Live Pulse header', () => {
     expect(header).toMatch(/<AppDateStack[\s\S]*:date="currentEvent\.start_date"[\s\S]*:end-date="currentEvent\.end_date"[\s\S]*size="lg"/);
     expect(header).toMatch(/<h1[\s\S]*currentEvent\.name/);
     expect(header).toMatch(/i-lucide-map-pin/);
-    expect(header).toMatch(/currentEvent\.place/);
+    expect(header).toMatch(/\{\{ headerPlace \}\}/);
+    expect(page).toMatch(/formatVenueLine\(venue, currentEvent\.value\.place\)/);
     expect(header).toMatch(/sr-only/);
     expect(header).toMatch(/formatEventDateLabel\(currentEvent\)/);
     expect(header).not.toMatch(/\{\{ eventLead \}\}/);

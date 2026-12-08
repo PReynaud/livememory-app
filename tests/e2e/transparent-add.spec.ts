@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/auth.fixture';
-import { gotoConcertsPeriod, selectAddSheetEvent } from './helpers/add-concert-sheet';
+import { addSheetVenue, gotoConcertsPeriod, selectAddSheetEvent } from './helpers/add-concert-sheet';
 
 test('logs a past one-performer show from nav Add without picking an Event', async ({ authenticatedPage }) => {
   await authenticatedPage.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add concert' }).click();
@@ -11,6 +11,7 @@ test('logs a past one-performer show from nav Add without picking an Event', asy
   await sheet.getByLabel('Date').fill('2026-08-10');
   await expect(sheet.getByLabel('Date')).toHaveValue('2026-08-10');
   await sheet.getByLabel('City').fill('Berlin');
+  await addSheetVenue(sheet).fill('Berghain');
   await sheet.getByLabel('Time').fill('20:15');
   await sheet.getByRole('button', { name: 'Save' }).click();
 
@@ -20,9 +21,9 @@ test('logs a past one-performer show from nav Add without picking an Event', asy
   const compact = authenticatedPage.locator('[data-event-card="compact"]');
   await expect(compact).toBeVisible();
   await expect(compact.getByRole('link')).toContainText('Justice');
-  await expect(compact.getByTestId('event-card-meta')).toHaveText('Berlin · 20:15');
+  await expect(compact.getByTestId('event-card-meta')).toHaveText('Berghain, Berlin · 20:15');
   await expect(compact.getByTestId('event-card-date')).toHaveText('10/08/2026');
-  await expect(compact.getByText('Concerts on 10/08/2026 at Berlin')).toBeVisible();
+  await expect(compact.getByText('Concerts on 10/08/2026 at Berghain, Berlin')).toBeVisible();
   await expect(authenticatedPage.locator('[data-event-card="group"]')).toHaveCount(0);
 
   await expect(compact.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(0);
@@ -36,7 +37,7 @@ test('logs a past one-performer show from nav Add without picking an Event', asy
 
   await compact.getByRole('link').click();
   await expect(authenticatedPage).toHaveURL(/\/e\/[0-9a-f-]{36}$/i);
-  await expect(authenticatedPage.getByRole('heading', { name: 'Concerts on 10/08/2026 at Berlin' })).toBeVisible();
+  await expect(authenticatedPage.getByRole('heading', { name: 'Concerts on 10/08/2026 at Berghain, Berlin' })).toBeVisible();
   await expect(authenticatedPage.getByText('Justice')).toBeVisible();
 });
 
@@ -45,8 +46,9 @@ test('defaults future transparent Attendance to Going and groups after a second 
   const sheet = authenticatedPage.getByRole('dialog');
   await selectAddSheetEvent(authenticatedPage, sheet, 'New night');
   await sheet.getByLabel('Artist').fill('Fontaines D.C.');
-  await sheet.getByLabel('Date').fill('2026-12-01');
+  await sheet.getByLabel('Date').fill('2099-12-01');
   await sheet.getByLabel('City').fill('Lyon');
+  await addSheetVenue(sheet).fill('Le Sucre');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(authenticatedPage.getByText('Concert added.', { exact: true })).toBeVisible();
 
@@ -73,7 +75,7 @@ test('defaults future transparent Attendance to Going and groups after a second 
   const group = authenticatedPage.locator('[data-event-card="group"]');
   await expect(group).toBeVisible();
   await expect(authenticatedPage.locator('[data-event-card="compact"]')).toHaveCount(0);
-  await expect(group.getByText('Concerts on 01/12/2026 at Lyon')).toBeVisible();
+  await expect(group.getByText('Concerts on 01/12/2099 at Le Sucre, Lyon')).toBeVisible();
   await expect(group.getByText('Fontaines D.C.')).toBeVisible();
   await expect(group.getByText('Local Band')).toBeVisible();
   await expect(group.getByRole('button', { name: 'Mark as going' })).toHaveCount(1);

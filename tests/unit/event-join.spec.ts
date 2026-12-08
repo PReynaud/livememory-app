@@ -102,7 +102,9 @@ describe('event_members kernel', () => {
       'time',
       'place',
       'stage_id',
-      'stage_name'
+      'stage_name',
+      'venue_id',
+      'created_at'
     ]);
     expect(CONCERT_VISIBLE_COLUMNS).not.toMatch(/notes/);
   });

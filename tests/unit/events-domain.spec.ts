@@ -11,6 +11,7 @@ import {
   EVENT_RULE,
   EVENT_RULE_MESSAGE,
   dateOutsideEventMessage,
+  mapPlaceError,
   type EventBillConcert,
   type EventMemberRecord,
   type EventRecord,
@@ -448,7 +449,8 @@ describe('createEvent', () => {
       name: 'Club Night',
       startDate: '2026-08-18',
       endDate: '2026-08-19',
-      place: 'Berlin'
+      place: 'Berlin',
+      venue: 'Berghain'
     });
 
     expect(result.error).toBeNull();
@@ -506,6 +508,52 @@ describe('createEvent', () => {
     expect(missingPlace.error?.ruleId).toBe(EVENT_RULE.requiredPlace);
     expect(missingPlace.error?.message).toBe(EVENT_RULE_MESSAGE.requiredPlace);
     expect(insertCalls).toHaveLength(0);
+  });
+
+  it('creates the night Venue as the only stage and refuses a night without one', async () => {
+    const { client, insertCalls, stages } = createMockEventsClient();
+
+    const missing = await createEvent(client, {
+      kind: 'single_night',
+      name: 'Club Night',
+      startDate: '2026-08-18',
+      place: 'Berlin',
+      venue: '  '
+    });
+
+    expect(missing.error).toEqual({
+      ruleId: EVENT_RULE.requiredVenue,
+      message: EVENT_RULE_MESSAGE.requiredVenue
+    });
+    expect(insertCalls).toHaveLength(0);
+
+    const created = await createEvent(client, {
+      kind: 'single_night',
+      name: 'Club Night',
+      startDate: '2026-08-18',
+      place: 'Berlin',
+      venue: ' Berghain '
+    });
+
+    expect(created.error).toBeNull();
+    expect(stages).toEqual([
+      expect.objectContaining({ event_id: created.data?.id, name: 'Berghain' })
+    ]);
+  });
+
+  it('does not need a Venue to create a festival', async () => {
+    const { client, stages } = createMockEventsClient();
+
+    const created = await createEvent(client, {
+      kind: 'festival',
+      name: 'Rock Week',
+      startDate: '2026-08-20',
+      endDate: '2026-08-22',
+      place: 'Paris'
+    });
+
+    expect(created.error).toBeNull();
+    expect(stages).toHaveLength(0);
   });
 
   it('rejects a missing night date or festival end date and does not insert', async () => {
@@ -1091,5 +1139,127 @@ describe('updateEvent', () => {
     expect(result.error?.message).toContain('Justice');
     expect(updateCalls).toHaveLength(0);
     expect(rpcCalls).toHaveLength(0);
+  });
+
+  it('refuses to turn the retired per-Concert City override on', async () => {
+    const { client, updateCalls, rpcCalls } = createMockEventsClient({ rows: [festivalRow] });
+
+    const result = await updateEvent(client, {
+      eventId: festivalRow.id,
+      name: festivalRow.name,
+      startDate: festivalRow.start_date,
+      endDate: festivalRow.end_date,
+      place: festivalRow.place,
+      allowPlaceOverride: true
+    });
+
+    expect(result.data).toBeNull();
+    expect(result.error?.ruleId).toBe(EVENT_RULE.placeOverrideRetired);
+    expect(updateCalls).toHaveLength(0);
+    expect(rpcCalls).toHaveLength(0);
+  });
+
+  describe('night Venue', () => {
+    const nightRow: EventRecord = {
+      id: '33333333-3333-4333-8333-333333333333',
+      owner_id: 'owner-1',
+      kind: 'single_night',
+      name: 'Eluveitie',
+      start_date: '2026-11-18',
+      end_date: '2026-11-18',
+      place: 'Villeurbanne'
+    };
+    const venueStage: EventStageRecord = {
+      id: '44444444-4444-4444-8444-444444444444',
+      event_id: nightRow.id,
+      name: 'Transbordeur Club'
+    };
+    const eluveitie: EventBillConcert = {
+      id: '55555555-5555-4555-8555-555555555555',
+      event_id: nightRow.id,
+      artist: 'Eluveitie',
+      date: '2026-11-18',
+      place: 'Villeurbanne',
+      stage_id: venueStage.id
+    };
+
+    it('renames the night Venue in place and keeps every Concert on it', async () => {
+      const { client, rpcCalls, stages, concerts } = createMockEventsClient({
+        rows: [nightRow],
+        concerts: [eluveitie],
+        stages: [venueStage]
+      });
+
+      const result = await updateEvent(client, {
+        eventId: nightRow.id,
+        name: nightRow.name,
+        startDate: nightRow.start_date,
+        place: 'Villeurbanne',
+        venue: ' Transbordeur '
+      });
+
+      expect(result.error).toBeNull();
+      expect(rpcCalls[0]).toMatchObject({
+        p_allow_place_override: false,
+        p_stages: [{ id: venueStage.id, name: 'Transbordeur' }]
+      });
+      expect(stages).toEqual([{ ...venueStage, name: 'Transbordeur' }]);
+      expect(concerts[0]?.stage_id).toBe(venueStage.id);
+    });
+
+    it('gives a night with no Venue yet one Venue stage for all its Concerts', async () => {
+      const { client, rpcCalls, concerts } = createMockEventsClient({
+        rows: [nightRow],
+        concerts: [{ ...eluveitie, stage_id: null }]
+      });
+
+      const result = await updateEvent(client, {
+        eventId: nightRow.id,
+        name: nightRow.name,
+        startDate: nightRow.start_date,
+        place: 'Villeurbanne',
+        venue: 'Transbordeur'
+      });
+
+      expect(result.error).toBeNull();
+      const sent = rpcCalls[0]?.p_stages as Array<{ id: string; name: string }>;
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.name).toBe('Transbordeur');
+      expect(concerts[0]?.stage_id).toBe(sent[0]?.id);
+    });
+
+    it('refuses a blank Venue on a night', async () => {
+      const { client, rpcCalls } = createMockEventsClient({
+        rows: [nightRow],
+        concerts: [eluveitie],
+        stages: [venueStage]
+      });
+
+      const result = await updateEvent(client, {
+        eventId: nightRow.id,
+        name: nightRow.name,
+        startDate: nightRow.start_date,
+        place: 'Villeurbanne',
+        venue: '  '
+      });
+
+      expect(result.error?.ruleId).toBe(EVENT_RULE.requiredVenue);
+      expect(result.error?.message).toBe('Venue is required.');
+      expect(rpcCalls).toHaveLength(0);
+    });
+  });
+});
+
+describe('City and Venue database errors', () => {
+  it('maps database place errors to field rules', () => {
+    expect(mapPlaceError({
+      message: 'Transbordeur is a Venue in Villeurbanne. Choose Villeurbanne as the City and Transbordeur as the Venue.'
+    })).toMatchObject({ ruleId: EVENT_RULE.requiredPlace });
+    expect(mapPlaceError({ message: 'Venue is required.' })?.ruleId).toBe(EVENT_RULE.requiredVenue);
+    expect(mapPlaceError({ message: 'A night has one Venue.' })?.ruleId).toBe(EVENT_RULE.nightOneVenue);
+    expect(mapPlaceError({
+      message: 'new row violates check constraint "events_place_override_retired"'
+    })?.ruleId).toBe(EVENT_RULE.placeOverrideRetired);
+    expect(mapPlaceError({ message: 'unrelated' })).toBeNull();
   });
 });

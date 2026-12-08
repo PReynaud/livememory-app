@@ -147,9 +147,34 @@ export type Database = {
           },
         ]
       }
+      cities: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          name_key: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          name_key?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          name_key?: string | null
+        }
+        Relationships: []
+      }
       concerts: {
         Row: {
           artist: string
+          created_at: string | null
           date: string
           event_id: string
           id: string
@@ -159,9 +184,11 @@ export type Database = {
           stage_id: string | null
           stage_name: string | null
           time: string | null
+          venue_id: string | null
         }
         Insert: {
           artist: string
+          created_at?: string | null
           date: string
           event_id: string
           id?: string
@@ -171,9 +198,11 @@ export type Database = {
           stage_id?: string | null
           stage_name?: string | null
           time?: string | null
+          venue_id?: string | null
         }
         Update: {
           artist?: string
+          created_at?: string | null
           date?: string
           event_id?: string
           id?: string
@@ -183,6 +212,7 @@ export type Database = {
           stage_id?: string | null
           stage_name?: string | null
           time?: string | null
+          venue_id?: string | null
         }
         Relationships: [
           {
@@ -204,6 +234,13 @@ export type Database = {
             columns: ["stage_id"]
             isOneToOne: false
             referencedRelation: "event_stages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "concerts_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
             referencedColumns: ["id"]
           },
         ]
@@ -246,16 +283,19 @@ export type Database = {
           event_id: string
           id: string
           name: string
+          venue_id: string
         }
         Insert: {
           event_id: string
           id?: string
           name: string
+          venue_id: string
         }
         Update: {
           event_id?: string
           id?: string
           name?: string
+          venue_id?: string
         }
         Relationships: [
           {
@@ -272,11 +312,19 @@ export type Database = {
             referencedRelation: "shared_list_concerts"
             referencedColumns: ["event_id"]
           },
+          {
+            foreignKeyName: "event_stages_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
         ]
       }
       events: {
         Row: {
           allow_place_override: boolean
+          city_id: string
           end_date: string
           id: string
           kind: string
@@ -287,6 +335,7 @@ export type Database = {
         }
         Insert: {
           allow_place_override?: boolean
+          city_id: string
           end_date: string
           id?: string
           kind: string
@@ -297,6 +346,7 @@ export type Database = {
         }
         Update: {
           allow_place_override?: boolean
+          city_id?: string
           end_date?: string
           id?: string
           kind?: string
@@ -305,7 +355,15 @@ export type Database = {
           place?: string
           start_date?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "events_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       name_catalog: {
         Row: {
@@ -485,6 +543,41 @@ export type Database = {
         }
         Relationships: []
       }
+      venues: {
+        Row: {
+          city_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          name_key: string | null
+        }
+        Insert: {
+          city_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          name_key?: string | null
+        }
+        Update: {
+          city_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          name_key?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venues_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       attendance_effective: {
@@ -581,6 +674,39 @@ export type Database = {
         Args: { p_source_event_id: string; p_target_event_id: string }
         Returns: boolean
       }
+      ensure_city: {
+        Args: { p_name: string }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          name_key: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "cities"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      ensure_venue: {
+        Args: { p_city_id: string; p_name: string }
+        Returns: {
+          city_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          name_key: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "venues"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       event_has_joiners: { Args: { p_event_id: string }; Returns: boolean }
       get_shared_list_concerts: {
         Args: { requested: string }
@@ -626,6 +752,7 @@ export type Database = {
         Returns: Json
       }
       oauth_redirect_uri_allowed: { Args: { uri: string }; Returns: boolean }
+      place_name_key: { Args: { value: string }; Returns: string }
       redeem_oauth_authorization_code: {
         Args: {
           p_access_expires_at: string
@@ -665,6 +792,7 @@ export type Database = {
         }
         Returns: {
           allow_place_override: boolean
+          city_id: string
           end_date: string
           id: string
           kind: string
@@ -680,6 +808,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      tidy_place_name: { Args: { value: string }; Returns: string }
       username_is_taken: { Args: { candidate: string }; Returns: boolean }
     }
     Enums: {

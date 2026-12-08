@@ -4,6 +4,7 @@ import { gotoConcertsPeriod } from './helpers/add-concert-sheet';
 import { waitForNuxtHydration } from './helpers/wait-for-hydration';
 import { LOCAL_SUPABASE_ANON_KEY, LOCAL_SUPABASE_URL } from './local-supabase';
 import type { E2EAccount } from './helpers/e2e-account';
+import { addNightVenueRest } from './helpers/owned-event-rest';
 
 const restHeaders = (accessToken: string, anonKey: string) => ({
   'apikey': anonKey,
@@ -75,6 +76,9 @@ const createEvent = async (
   const id = rows[0]?.id;
   if (!id) {
     throw new Error('Failed to create event');
+  }
+  if ((input.kind ?? 'single_night') === 'single_night') {
+    await addNightVenueRest(session.supabaseUrl, session.headers, id);
   }
 
   return id;
@@ -253,7 +257,7 @@ test('uses compact artist anatomy for one Concert and grouped Event name for two
 
   await expect(compact.locator('.lm-date-stack')).toBeVisible();
   await expect(compact.getByTestId('event-card-time')).toHaveText('20:15');
-  await expect(compact.getByTestId('event-card-meta')).toHaveText('Berlin');
+  await expect(compact.getByTestId('event-card-meta')).toHaveText('E2E Hall, Berlin');
   await expect(compact.getByText('20:15')).toHaveCount(1);
 
   await expect(group.getByText('22:00')).toBeVisible();
@@ -280,7 +284,7 @@ test('shows one date on a featured night: the badge with its time, no day header
   await expect(hero.getByRole('link')).toContainText('Metal Night');
   await expect(hero.locator('.lm-date-stack')).toBeVisible();
   await expect(hero.getByTestId('event-card-time')).toHaveText('19:00');
-  await expect(hero.getByTestId('event-card-meta')).toHaveText('Paris');
+  await expect(hero.getByTestId('event-card-meta')).toHaveText('E2E Hall, Paris');
   await expect(hero.getByText('21:00')).toHaveCount(0);
   await expect(hero.getByText(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) \d+ \w+$/)).toHaveCount(0);
   await expect(hero.getByText('Eluveitie')).toBeVisible();

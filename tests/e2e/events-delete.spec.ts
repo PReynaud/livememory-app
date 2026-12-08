@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { test as authTest, expect as authExpect } from './fixtures/auth.fixture';
 import { createNightFromAddSheet } from './helpers/add-concert-sheet';
-import { createOwnedEventRest } from './helpers/owned-event-rest';
+import { addNightVenueRest, createOwnedEventRest } from './helpers/owned-event-rest';
 import { waitForNuxtHydration } from './helpers/wait-for-hydration';
 import { concertNotesRest, concertsRest } from './helpers/concert-rest';
 import { createE2EAccountForTest, deleteE2EAccountForTest } from './helpers/e2e-account';
@@ -133,6 +133,7 @@ test('Event delete is owner-only and cascades Concerts, Attendance, and notes', 
     expect(eventResponse.ok).toBe(true);
     const events = await eventResponse.json() as { id: string }[];
     const eventId = events[0]?.id;
+    await addNightVenueRest(ownerSession.supabaseUrl, ownerSession.headers, eventId!);
     expect(eventId).toBeTruthy();
 
     const concertResponse = await fetch(concertsRest(ownerSession.supabaseUrl), {

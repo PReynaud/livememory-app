@@ -102,7 +102,7 @@ export const earliestConcertClock = (concerts: Array<Pick<ConcertRecord, 'date' 
 };
 
 export const formatVenueLine = (venue: string | null | undefined, city: string | null | undefined) => {
-  return [venue?.trim(), city?.trim()].filter(Boolean).join(' · ');
+  return [venue?.trim(), city?.trim()].filter(Boolean).join(', ');
 };
 
 export const isCompactBill = (concerts: ConcertRecord[]) => {
@@ -117,11 +117,7 @@ export const formatConcertMetaLine = (
   concert: Pick<ConcertRecord, 'date' | 'place' | 'time'>,
   stageName?: string | null
 ) => {
-  const parts = [formatCivilDate(concert.date)];
-  if (stageName) {
-    parts.push(stageName);
-  }
-  parts.push(concert.place);
+  const parts = [formatCivilDate(concert.date), formatVenueLine(stageName, concert.place)];
   const clock = formatConcertClock(concert.time);
   if (clock) {
     parts.push(clock);

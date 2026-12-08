@@ -5,12 +5,13 @@ import { storeToRefs } from 'pinia';
 import { useAddConcertSheetStore } from '@/stores/add-concert-sheet';
 import { useEditEventSheetStore } from '@/stores/edit-event-sheet';
 import { useEventsStore, type EventRecord } from '@/stores/events';
-import { eachCivilDateInclusive, formatDayChipParts } from '@/utils/concert-groups';
+import { eachCivilDateInclusive, formatDayChipParts, formatVenueLine } from '@/utils/concert-groups';
 import { CONCERT_RULE_MESSAGE, transparentSingleNightName } from '#shared/domain/concerts';
-import { eventAllowsPlaceOverride } from '#shared/domain/events';
 import { JOINER_IMPACT_COPY } from '#shared/domain/membership';
 import { CATALOG_KIND } from '#shared/domain/catalog';
+import { hasPlaceName, placeNameKey } from '#shared/domain/places';
 import { useNameCatalogStore } from '@/stores/name-catalog';
+import { usePlacesStore } from '@/stores/places';
 import { formatEventDateLabel } from '@/utils/event-dates';
 
 const NEW_NIGHT = 'new:single_night';
@@ -20,6 +21,7 @@ const sheet = useAddConcertSheetStore();
 const editEventSheet = useEditEventSheetStore();
 const eventsStore = useEventsStore();
 const catalog = useNameCatalogStore();
+const placesStore = usePlacesStore();
 const toast = useToast();
 const { events, sessionUserId } = storeToRefs(eventsStore);
 const { lockEvent } = storeToRefs(sheet);
@@ -43,7 +45,8 @@ const hasJoiners = ref(false);
 const originalEventId = ref('');
 const editLoaded = ref(false);
 const artistSuggestions = ref<string[]>([]);
-const placeSuggestions = ref<string[]>([]);
+const citySuggestions = ref<string[]>([]);
+const venueSuggestions = ref<string[]>([]);
 
 const artist = computed({
   get: () => artists.value[0] ?? '',
@@ -53,6 +56,8 @@ const artist = computed({
 });
 
 let catalogTimer: ReturnType<typeof setTimeout> | null = null;
+let cityTimer: ReturnType<typeof setTimeout> | null = null;
+let venueLookup = 0;
 
 const sheetOpen = computed({
   get: () => sheet.open,
@@ -93,7 +98,7 @@ const isEdit = computed(() => Boolean(sheet.concertId));
 const eventLocked = computed(() => {
   return lockEvent.value && Boolean(sheet.eventId || selectedEvent.value) && !isEdit.value;
 });
-const placeLocked = computed(() => Boolean(selectedEvent.value) && !eventAllowsPlaceOverride(selectedEvent.value));
+const placeLocked = computed(() => Boolean(selectedEvent.value));
 const dateLocked = computed(() => isExistingNight.value || isNewNight.value);
 const sheetTitle = computed(() => (isEdit.value ? 'Edit concert' : 'Add concert'));
 const concertDeleteCopy = computed(() => {
@@ -106,22 +111,30 @@ const eventStages = computed(() => {
 
   return eventsStore.stagesForEvent(selectedEvent.value.id);
 });
+const isExistingFestival = computed(() => selectedEvent.value?.kind === 'festival');
+const nightVenue = computed(() => (isExistingNight.value ? eventStages.value[0]?.name ?? '' : ''));
+const showVenueField = computed(() => isNewNight.value || isExistingNight.value);
+const venueLocked = computed(() => isExistingNight.value && Boolean(nightVenue.value));
 const showAddAnotherArtist = computed(() => !isEdit.value && artist.value.trim().length > 0);
 const eventFieldInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.requiredEvent);
 const artistFieldInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.requiredArtist);
 const dateFieldInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.requiredDate);
 const placeFieldInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.requiredPlace);
+const venueFieldInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.requiredVenue);
 const saveLabel = computed(() => (saving.value ? 'Saving…' : 'Save'));
 const eventContextMeta = computed(() => {
   if (!selectedEvent.value) {
     return '';
   }
 
-  return [formatEventDateLabel(selectedEvent.value), selectedEvent.value.place]
+  return [formatEventDateLabel(selectedEvent.value), formatVenueLine(nightVenue.value, selectedEvent.value.place)]
     .filter(Boolean)
     .join(' · ');
 });
-const stageItems = computed(() => eventStages.value.map(stage => stage.name));
+const stageItems = computed(() => {
+  const names = eventStages.value.map(stage => stage.name);
+  return [...names, ...venueSuggestions.value.filter(name => !hasPlaceName(names, name))];
+});
 
 const eventItems = computed(() => {
   const owned = events.value
@@ -171,6 +184,9 @@ const applyEvent = (event: EventRecord) => {
   endDate.value = event.end_date;
   place.value = event.place;
   concertDate.value = event.start_date;
+  if (event.kind === 'single_night') {
+    stageName.value = eventsStore.stagesForEvent(event.id)[0]?.name ?? '';
+  }
 };
 
 const resetNewEventFields = () => {
@@ -181,23 +197,42 @@ const resetNewEventFields = () => {
   concertDate.value = '';
 };
 
-const searchCatalog = (
-  kind: typeof CATALOG_KIND.artist | typeof CATALOG_KIND.place,
-  term: string
-) => {
+const searchCatalog = (kind: typeof CATALOG_KIND.artist, term: string) => {
   if (catalogTimer) {
     clearTimeout(catalogTimer);
   }
 
   catalogTimer = setTimeout(() => {
     void catalog.searchNames(kind, term).then((result) => {
-      if (kind === CATALOG_KIND.artist) {
-        artistSuggestions.value = result.data;
-      } else {
-        placeSuggestions.value = result.data;
-      }
+      artistSuggestions.value = result.data;
     });
   }, 200);
+};
+
+const onCitySearch = (term: string) => {
+  if (cityTimer) {
+    clearTimeout(cityTimer);
+  }
+
+  cityTimer = setTimeout(() => {
+    void placesStore.searchCities(term).then((result) => {
+      citySuggestions.value = result.data;
+    });
+  }, 200);
+};
+
+const loadVenues = async (term = '') => {
+  const lookup = ++venueLookup;
+  const result = await placesStore.searchVenues(place.value, term);
+  if (lookup === venueLookup) {
+    venueSuggestions.value = result.data;
+  }
+
+  return result.data;
+};
+
+const onVenueSearch = (term: string) => {
+  void loadVenues(term);
 };
 
 const addArtistRow = () => {
@@ -242,7 +277,8 @@ const resetForOpen = async () => {
   concertTime.value = '';
   stageName.value = '';
   artistSuggestions.value = [];
-  placeSuggestions.value = [];
+  citySuggestions.value = [];
+  venueSuggestions.value = [];
   originalEventId.value = '';
   editLoaded.value = !sheet.concertId;
 
@@ -317,7 +353,10 @@ watch(picker, (value) => {
     const event = events.value.find(item => item.id === value);
     if (event) {
       const targetStages = eventsStore.stagesForEvent(event.id);
-      if (!targetStages.some(stage => stage.name === stageName.value)) {
+      place.value = event.place;
+      if (event.kind === 'single_night') {
+        stageName.value = targetStages[0]?.name ?? stageName.value;
+      } else if (!targetStages.some(stage => stage.name === stageName.value)) {
         stageName.value = '';
       }
     }
@@ -326,15 +365,29 @@ watch(picker, (value) => {
 
   if (value === NEW_NIGHT || value === NEW_FESTIVAL) {
     resetNewEventFields();
-    if (value === NEW_FESTIVAL) {
-      stageName.value = '';
-    }
+    stageName.value = '';
     return;
   }
 
   const event = events.value.find(item => item.id === value);
   if (event) {
     applyEvent(event);
+  }
+});
+
+watch(place, async (next, previous) => {
+  if (placeNameKey(next) === placeNameKey(previous)) {
+    return;
+  }
+
+  const venueAtChange = stageName.value;
+  const venues = await loadVenues();
+  if (!isNewNight.value || placeNameKey(place.value) !== placeNameKey(next) || stageName.value !== venueAtChange) {
+    return;
+  }
+
+  if (venueAtChange.trim() && !hasPlaceName(venues, venueAtChange)) {
+    stageName.value = '';
   }
 });
 
@@ -375,7 +428,8 @@ const buildInput = (artistName: string, confirm?: 'attach' | 'create') => {
         kind: 'single_night' as const,
         name: resolvedNightName(),
         startDate: startDate.value,
-        place: place.value
+        place: place.value,
+        venue: stage ?? ''
       }
     };
   }
@@ -686,11 +740,11 @@ const slideoverUi = {
                     <div class="max-w-72 space-y-2 p-3 text-[13px] text-muted">
                       <p>
                         <span class="font-semibold text-[var(--fg)]">Night</span>
-                        — one date, one city. Examples: a club show; a soirée with several artists.
+                        — one date, one venue. Examples: a club show; a soirée with several artists.
                       </p>
                       <p>
                         <span class="font-semibold text-[var(--fg)]">Festival</span>
-                        — several days, often several stages. Example: Rock en Seine.
+                        — one city, often several stages. Example: Rock en Seine.
                       </p>
                       <p>
                         New night without a custom name becomes Concerts on the date at the venue and city.
@@ -909,33 +963,59 @@ const slideoverUi = {
             label="City"
             name="place"
             required
+            :description="placeLocked ? undefined : 'The town or city only. Choose the venue below.'"
             :error="placeFieldInvalid"
           >
             <UInputMenu
+              id="add-concert-city"
               v-model="place"
               mode="autocomplete"
-              :items="placeSuggestions"
+              :items="citySuggestions"
               placeholder="City"
               :readonly="placeLocked"
               :disabled="pendingChoice"
               :content="{ hideWhenEmpty: true }"
               class="w-full"
               :aria-invalid="placeFieldInvalid || undefined"
-              @update:search-term="searchCatalog(CATALOG_KIND.place, $event)"
+              @update:search-term="onCitySearch"
             />
           </UFormField>
 
           <UFormField
-            v-if="!isNewFestival"
-            label="Stage or Scene"
-            name="stage"
-            description="Optional"
+            v-if="showVenueField"
+            label="Venue"
+            name="venue"
+            required
+            :description="venueLocked ? undefined : 'A venue in this City. Type a new name to add it.'"
+            :error="venueFieldInvalid"
           >
             <UInputMenu
+              id="add-concert-venue"
+              v-model="stageName"
+              mode="autocomplete"
+              :items="venueSuggestions"
+              placeholder="Venue"
+              :readonly="venueLocked"
+              :disabled="pendingChoice || !place.trim()"
+              :content="{ hideWhenEmpty: true }"
+              class="w-full"
+              :aria-invalid="venueFieldInvalid || undefined"
+              @update:search-term="onVenueSearch"
+            />
+          </UFormField>
+
+          <UFormField
+            v-else-if="isExistingFestival"
+            label="Stage"
+            name="stage"
+            description="Optional. A stage is a venue in the festival City."
+          >
+            <UInputMenu
+              id="add-concert-stage"
               v-model="stageName"
               mode="autocomplete"
               :items="stageItems"
-              placeholder="Venue or stage"
+              placeholder="Stage"
               :disabled="pendingChoice"
               :content="{ hideWhenEmpty: true }"
               class="w-full"

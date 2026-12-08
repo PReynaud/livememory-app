@@ -40,7 +40,7 @@ describe('name catalog search', () => {
     const client = createMockCatalogClient([
       { kind: CATALOG_KIND.artist, name: 'Justice' },
       { kind: CATALOG_KIND.artist, name: 'Just Mustard' },
-      { kind: CATALOG_KIND.place, name: 'Paris' }
+      { kind: CATALOG_KIND.artist, name: 'Daft Punk' }
     ]);
 
     const empty = await searchCatalogNames(client, CATALOG_KIND.artist, 'ju');

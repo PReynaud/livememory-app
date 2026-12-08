@@ -6,14 +6,14 @@ import { waitForNuxtHydration } from './helpers/wait-for-hydration';
 test('filters Concerts by type and keeps filters when switching tabs', async ({ authenticatedPage, account }) => {
   await createOwnedEventRest(account, {
     name: 'Club Night',
-    start: '2026-12-01',
+    start: '2099-12-01',
     place: 'Berlin'
   });
   await createOwnedEventRest(account, {
     kind: 'festival',
     name: 'Rock Week',
-    start: '2026-12-10',
-    end: '2026-12-12',
+    start: '2099-12-10',
+    end: '2099-12-12',
     place: 'Paris'
   });
 

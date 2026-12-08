@@ -201,7 +201,8 @@ const readCreateEventInput = (args: Record<string, unknown>): CreateEventInput =
   name: asString(args.name),
   startDate: asString(args.startDate),
   endDate: asOptionalString(args.endDate),
-  place: asString(args.place)
+  place: asString(args.place),
+  venue: asOptionalString(args.venue)
 });
 
 const readUpdateEventInput = (args: Record<string, unknown>): UpdateEventInput => {
@@ -252,7 +253,7 @@ const readUpdateEventInput = (args: Record<string, unknown>): UpdateEventInput =
     startDate: asString(args.startDate),
     endDate: asOptionalString(args.endDate),
     place: asString(args.place),
-    allowPlaceOverride: asBoolean(args.allowPlaceOverride),
+    venue: asOptionalString(args.venue),
     stages,
     concertDates
   };

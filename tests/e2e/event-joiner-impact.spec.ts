@@ -6,6 +6,7 @@ import { LOCAL_SUPABASE_ANON_KEY, LOCAL_SUPABASE_URL } from './local-supabase';
 import type { E2EAccount } from './helpers/e2e-account';
 import { JOINER_IMPACT_COPY } from '../../shared/domain/membership';
 import { addSheetEventControl } from './helpers/add-concert-sheet';
+import { addNightVenueRest } from './helpers/owned-event-rest';
 
 const restHeaders = (accessToken: string, anonKey: string) => ({
   'apikey': anonKey,
@@ -97,6 +98,7 @@ const createNight = async (
     place: input.place
   });
   const eventId = events[0]?.id;
+  await addNightVenueRest(session.supabaseUrl, session.headers, eventId!);
   expect(eventId).toBeTruthy();
   return eventId!;
 };

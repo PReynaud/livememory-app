@@ -38,7 +38,8 @@ test('MCP create_concert after Allow appears on Concerts, then revoke returns 40
     artist: 'MCP Justice',
     date: concertDate,
     time: '21:00',
-    place: 'Nantes'
+    place: 'Nantes',
+    stageName: 'Stereolux'
   });
 
   expect(created.json.ok).toBe(true);
@@ -50,7 +51,7 @@ test('MCP create_concert after Allow appears on Concerts, then revoke returns 40
 
   await page.getByRole('link', { name: 'Concerts' }).click();
   await waitForNuxtHydration(page);
-  const nightName = transparentSingleNightName(concertDate, 'Nantes');
+  const nightName = transparentSingleNightName(concertDate, 'Nantes', 'Stereolux');
   await expect(page.getByRole('link', { name: new RegExp(nightName) })).toBeVisible();
   await expect(page.getByText('MCP Justice')).toBeVisible();
   await expect(page.getByText('21:00').first()).toBeVisible();
@@ -103,7 +104,8 @@ test('MCP create_concert returns needs_choice and attach keeps a single Concert'
   const first = await callMcpTool(appBaseURL(page), key, 'create_concert', {
     artist: 'MCP Twin',
     date: concertDate,
-    place: 'Bordeaux'
+    place: 'Bordeaux',
+    stageName: 'Rocher de Palmer'
   });
   expect(first.json.ok).toBe(true);
   expect(first.json.outcome).toBe(CONCERT_IDENTITY.created);
@@ -112,7 +114,8 @@ test('MCP create_concert returns needs_choice and attach keeps a single Concert'
   const choice = await callMcpTool(appBaseURL(page), key, 'create_concert', {
     artist: 'MCP Twin',
     date: concertDate,
-    place: 'Bordeaux'
+    place: 'Bordeaux',
+    stageName: 'Rocher de Palmer'
   });
   expect(choice.json.ok).toBe(false);
   expect(choice.json.outcome).toBe(CONCERT_IDENTITY.needsChoice);
@@ -124,6 +127,7 @@ test('MCP create_concert returns needs_choice and attach keeps a single Concert'
     artist: 'MCP Twin',
     date: concertDate,
     place: 'Bordeaux',
+    stageName: 'Rocher de Palmer',
     confirm: 'attach'
   });
   expect(attached.json.ok).toBe(true);

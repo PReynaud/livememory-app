@@ -20,6 +20,9 @@ export type { DomainError, DomainResult };
 export const EVENT_RULE = {
   requiredName: 'required_name',
   requiredPlace: 'required_place',
+  requiredVenue: 'required_venue',
+  nightOneVenue: 'night_one_venue',
+  placeOverrideRetired: 'place_override_retired',
   requiredStartDate: 'required_start_date',
   requiredEndDate: 'required_end_date',
   dateOrder: 'date_order',
@@ -34,7 +37,10 @@ export const EVENT_RULE = {
 
 export const EVENT_RULE_MESSAGE = {
   requiredName: 'Name is required.',
-  requiredPlace: 'Place is required.',
+  requiredPlace: 'City is required.',
+  requiredVenue: 'Venue is required.',
+  nightOneVenue: 'A night has one Venue.',
+  placeOverrideRetired: 'Every concert uses the Event City.',
   requiredStartDate: 'Start date is required.',
   requiredDate: 'Date is required.',
   requiredEndDate: 'End date is required.',
@@ -58,6 +64,7 @@ export type EventRecord = {
   start_date: string;
   end_date: string;
   place: string;
+  city_id?: string | null;
   allow_place_override?: boolean;
 };
 
@@ -65,6 +72,7 @@ export type EventStageRecord = {
   id: string;
   event_id: string;
   name: string;
+  venue_id?: string | null;
 };
 
 export type EventBillConcert = {
@@ -96,6 +104,8 @@ export type UpdateEventInput = {
   startDate: string;
   endDate?: string;
   place: string;
+  /** Night venue. Replaces the night's only stage and moves every concert onto it. */
+  venue?: string;
   allowPlaceOverride?: boolean;
   stages?: Array<{ id?: string; name: string }>;
   concertDates?: Array<{ concertId: string; date: string; stageId?: string | null }>;
@@ -112,7 +122,10 @@ export type CreateEventInput = {
   name: string;
   startDate: string;
   endDate?: string;
+  /** City name. */
   place: string;
+  /** Venue name in that city. Required for a single_night. */
+  venue?: string;
 };
 
 type QueryError = {
@@ -244,12 +257,13 @@ export const selectFeaturedEvents = (events: EventRecord[], now = new Date()): E
     .slice(0, FEATURED_LIMIT);
 };
 
-const validateCreateInput = (input: CreateEventInput): DomainResult<{
+const validateCreateInput = (input: CreateEventInput, options?: { requireVenue?: boolean }): DomainResult<{
   kind: EventKind;
   name: string;
   startDate: string;
   endDate: string;
   place: string;
+  venue: string;
 }> => {
   if (!isEventKind(input.kind)) {
     return fail(EVENT_RULE.invalidKind, EVENT_RULE_MESSAGE.invalidKind);
@@ -275,13 +289,20 @@ const validateCreateInput = (input: CreateEventInput): DomainResult<{
     );
   }
 
+  const venue = trim(input.venue);
+
   if (input.kind === 'single_night') {
+    if (options?.requireVenue && !venue) {
+      return fail(EVENT_RULE.requiredVenue, EVENT_RULE_MESSAGE.requiredVenue);
+    }
+
     return ok({
       kind: input.kind,
       name,
       startDate,
       endDate: startDate,
-      place
+      place,
+      venue
     });
   }
 
@@ -299,12 +320,40 @@ const validateCreateInput = (input: CreateEventInput): DomainResult<{
     name,
     startDate,
     endDate,
-    place
+    place,
+    venue
   });
 };
 
 const constraintText = (error: QueryError): string => {
   return [error.message, error.details, error.hint].filter(Boolean).join(' ');
+};
+
+/** Rules raised by the cities/venues triggers. */
+export const mapPlaceError = (error: QueryError): DomainError | null => {
+  const text = constraintText(error);
+  if (/ is a venue in /i.test(text)) {
+    return { ruleId: EVENT_RULE.requiredPlace, message: error.message };
+  }
+  if (/city is required/i.test(text)) {
+    return { ruleId: EVENT_RULE.requiredPlace, message: EVENT_RULE_MESSAGE.requiredPlace };
+  }
+  if (/venue is required/i.test(text)) {
+    return { ruleId: EVENT_RULE.requiredVenue, message: EVENT_RULE_MESSAGE.requiredVenue };
+  }
+  if (/a night has one venue/i.test(text)) {
+    return { ruleId: EVENT_RULE.nightOneVenue, message: EVENT_RULE_MESSAGE.nightOneVenue };
+  }
+  if (/events_place_override_retired/i.test(text)) {
+    return { ruleId: EVENT_RULE.placeOverrideRetired, message: EVENT_RULE_MESSAGE.placeOverrideRetired };
+  }
+
+  return null;
+};
+
+/** Same key as public.place_name_key: trimmed, inner spaces collapsed, lower-cased. */
+export const placeNameKey = (value: string | null | undefined) => {
+  return (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 };
 
 const mapInsertError = (error: QueryError): DomainError => {
@@ -313,6 +362,11 @@ const mapInsertError = (error: QueryError): DomainError => {
       ruleId: EVENT_RULE.dateOrder,
       message: EVENT_RULE_MESSAGE.dateOrder
     };
+  }
+
+  const placeError = mapPlaceError(error);
+  if (placeError) {
+    return placeError;
   }
 
   return {
@@ -325,7 +379,7 @@ export const createEvent = async (
   client: EventsClient,
   input: CreateEventInput
 ): Promise<DomainResult<EventRecord>> => {
-  const validated = validateCreateInput(input);
+  const validated = validateCreateInput(input, { requireVenue: true });
   if (validated.error || !validated.data) {
     return {
       data: null,
@@ -352,6 +406,24 @@ export const createEvent = async (
 
   if (!data) {
     return fail('persist_failed', 'Failed to create event');
+  }
+
+  if (validated.data.kind === 'single_night' && validated.data.venue) {
+    const venue = await client
+      .from('event_stages')
+      .insert({ event_id: data.id, name: validated.data.venue })
+      .select()
+      .single();
+
+    if (venue.error || !venue.data) {
+      await client.from('events').delete().eq('id', data.id);
+      return {
+        data: null,
+        error: venue.error
+          ? mapInsertError(venue.error)
+          : { ruleId: 'persist_failed', message: 'Failed to save Venue' }
+      };
+    }
   }
 
   return ok({
@@ -417,7 +489,7 @@ const mapKernelError = (error: QueryError): DomainError => {
     return { ruleId: EVENT_RULE.dateOrder, message: EVENT_RULE_MESSAGE.dateOrder };
   }
 
-  return persistFailed(error);
+  return mapPlaceError(error) ?? persistFailed(error);
 };
 
 const listBillConcerts = async (
@@ -496,7 +568,7 @@ const evaluateConcert = (
     };
   }
 
-  if (!eventAllowsPlaceOverride(event) && trim(concert.place) !== trim(event.place)) {
+  if (!eventAllowsPlaceOverride(event) && placeNameKey(concert.place) !== placeNameKey(event.place)) {
     return {
       concertId: concert.id,
       artist: concert.artist,
@@ -546,6 +618,7 @@ const applyEventUpdate = async (
     previousAllowPlaceOverride: boolean;
     stages?: Array<{ id?: string; name: string }>;
     concertDates?: Array<{ concertId: string; date: string; stageId?: string | null }>;
+    nightStageId?: string;
   }
 ): Promise<DomainResult<EventRecord>> => {
   const concertsResult = await listBillConcerts(client, eventId);
@@ -579,9 +652,10 @@ const applyEventUpdate = async (
 
   const proposedConcerts = concertsResult.data.map((concert) => {
     const nextDate = dateByConcert.get(concert.id) ?? concert.date;
-    const nextStage = stageByConcert.has(concert.id)
-      ? (stageByConcert.get(concert.id) ?? null)
-      : concert.stage_id;
+    const nextStage = input.nightStageId
+      ?? (stageByConcert.has(concert.id)
+        ? (stageByConcert.get(concert.id) ?? null)
+        : concert.stage_id);
     const inheritPlace = !input.allowPlaceOverride && !input.previousAllowPlaceOverride;
     const nextPlace = inheritPlace ? input.place : concert.place;
     return {
@@ -697,15 +771,33 @@ export const updateEvent = async (
     return { data: null, error: joinerRefuse };
   }
 
+  if (input.allowPlaceOverride === true) {
+    return fail(EVENT_RULE.placeOverrideRetired, EVENT_RULE_MESSAGE.placeOverrideRetired);
+  }
+
+  const isNight = existing.data.kind === 'single_night';
   const validated = validateCreateInput({
     kind: existing.data.kind,
     name: input.name,
     startDate: input.startDate,
-    endDate: existing.data.kind === 'single_night' ? input.startDate : input.endDate,
-    place: input.place
-  });
+    endDate: isNight ? input.startDate : input.endDate,
+    place: input.place,
+    venue: input.venue
+  }, { requireVenue: isNight && input.venue !== undefined });
   if (validated.error || !validated.data) {
     return { data: null, error: validated.error };
+  }
+
+  let stages = input.stages;
+  let nightStageId: string | undefined;
+  if (isNight && input.venue !== undefined) {
+    const existingStages = await listEventStages(client, eventId);
+    if (existingStages.error) {
+      return { data: null, error: existingStages.error };
+    }
+
+    nightStageId = existingStages.data?.[0]?.id ?? newStageId();
+    stages = [{ id: nightStageId, name: validated.data.venue }];
   }
 
   return applyEventUpdate(client, eventId, {
@@ -713,12 +805,11 @@ export const updateEvent = async (
     startDate: validated.data.startDate,
     endDate: validated.data.endDate,
     place: validated.data.place,
-    allowPlaceOverride: input.allowPlaceOverride === undefined
-      ? eventAllowsPlaceOverride(existing.data)
-      : input.allowPlaceOverride === true,
+    allowPlaceOverride: false,
     previousAllowPlaceOverride: eventAllowsPlaceOverride(existing.data),
-    stages: input.stages,
-    concertDates: input.concertDates
+    stages,
+    concertDates: input.concertDates,
+    nightStageId
   });
 };
 

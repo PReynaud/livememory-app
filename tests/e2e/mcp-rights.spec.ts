@@ -94,7 +94,8 @@ test('joiner MCP cannot edit the Bill, can join attend and leave, and invalid ke
       kind: 'single_night',
       name: 'MCP Joiner Night',
       startDate: night,
-      place: 'Lyon'
+      place: 'Lyon',
+      venue: 'Le Sucre'
     });
     expect(createdEvent.json.ok).toBe(true);
     const event = createdEvent.json.data as EventRow;
