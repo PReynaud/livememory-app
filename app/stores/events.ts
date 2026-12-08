@@ -207,6 +207,12 @@ export const useEventsStore = defineStore('events', () => {
     return currentConcerts.value;
   };
 
+  const concertIdsForEvent = (eventId: string) => {
+    return concertEventIndex.value
+      .filter(row => row.event_id === eventId)
+      .map(row => row.id);
+  };
+
   const stagesForEvent = (eventId: string) => {
     return stagesByEventId.value[eventId] ?? [];
   };
@@ -538,6 +544,12 @@ export const useEventsStore = defineStore('events', () => {
     }
 
     concerts.value = listedConcerts.data ?? [];
+    concertEventIndex.value = concerts.value.map(row => ({
+      id: row.id,
+      event_id: row.event_id,
+      date: row.date,
+      time: (row.time ?? '').trim() || null
+    }));
     allConcertsLoaded.value = true;
     eventWindowEnd.value = nextEventsListWindowEnd(
       events.value.length,
@@ -1078,6 +1090,7 @@ export const useEventsStore = defineStore('events', () => {
     loading,
     error,
     concertsForEvent,
+    concertIdsForEvent,
     stagesForEvent,
     featuredEvents,
     visibleEvents,

@@ -207,14 +207,15 @@ test('a past concert is seen by default; the eye marks it not seen and back', as
   await expect(eluveitie).toHaveAttribute('aria-pressed', 'true');
 
   await eluveitie.click();
-  await expect(eluveitie).toHaveAttribute('aria-pressed', 'false');
-  await expect(eluveitie).toHaveAttribute('data-seen', 'false');
+  await expect(card.getByRole('button', { name: 'Seen: Eluveitie' })).toHaveCount(0);
+  await expect(card.getByText('Eluveitie')).toHaveCount(0);
   await expect(wolfheart).toHaveAttribute('aria-pressed', 'true');
 
   await authenticatedPage.reload();
   await waitForNuxtHydration(authenticatedPage);
   await gotoConcertsPeriod(authenticatedPage, 'past');
-  await expect(card.getByRole('button', { name: 'Seen: Eluveitie' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(card.getByRole('button', { name: 'Seen: Eluveitie' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Seen: Wolfheart' })).toHaveAttribute('aria-pressed', 'true');
 
   await authenticatedPage.goto('/home');
   await waitForNuxtHydration(authenticatedPage);
@@ -226,9 +227,12 @@ test('a past concert is seen by default; the eye marks it not seen and back', as
   const statuses = (await effective.json() as { status: string }[]).map(row => row.status).sort();
   expect(statuses).toEqual(['attended', 'missed']);
 
-  await gotoConcertsPeriod(authenticatedPage, 'past');
-  await card.getByRole('button', { name: 'Seen: Eluveitie' }).click();
-  await expect(card.getByRole('button', { name: 'Seen: Eluveitie' })).toHaveAttribute('aria-pressed', 'true');
+  await authenticatedPage.goto(`/e/${eventId}`);
+  await waitForNuxtHydration(authenticatedPage);
+  const missedOnEvent = authenticatedPage.getByRole('button', { name: 'Seen: Eluveitie' });
+  await expect(missedOnEvent).toHaveAttribute('aria-pressed', 'false');
+  await missedOnEvent.click();
+  await expect(missedOnEvent).toHaveAttribute('aria-pressed', 'true');
 
   await authenticatedPage.goto('/home');
   await waitForNuxtHydration(authenticatedPage);

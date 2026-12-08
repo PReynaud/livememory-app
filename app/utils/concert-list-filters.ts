@@ -45,6 +45,24 @@ export const concertListFilterCount = (filters: ConcertListFilterState) => {
   return filters.ids.length + (filters.artistQuery.trim() ? 1 : 0);
 };
 
+export const concertsVisibleOnList = <T extends { id: string }>(
+  concerts: T[],
+  attendance: AttendanceMap
+) => {
+  return concerts.filter(concert => attendance[concert.id] !== 'missed');
+};
+
+export const eventVisibleOnConcertList = (
+  concertIds: string[],
+  attendance: AttendanceMap
+) => {
+  if (concertIds.length === 0) {
+    return true;
+  }
+
+  return concertIds.some(id => attendance[id] !== 'missed');
+};
+
 export const normalizePlaceKey = (place: string) => place.trim().toLowerCase();
 
 export const placeFilterId = (place: string) => `place:${normalizePlaceKey(place)}`;
