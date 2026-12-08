@@ -9,6 +9,10 @@ export const addSheetArtist = (sheet: Locator, label = 'Artist') => {
 
 export const addSheetPlace = (sheet: Locator) => sheet.getByRole('combobox', { name: 'City' });
 
+export const addSheetVenue = (sheet: Locator) => sheet.getByRole('combobox', { name: 'Venue' });
+
+export const E2E_VENUE = 'E2E Hall';
+
 export const selectAddSheetEvent = async (page: Page, sheet: Locator, option: string) => {
   await addSheetEventControl(sheet).click();
   await page.getByRole('option', { name: option }).click();
@@ -61,7 +65,7 @@ const openCreatedEventFromConcerts = async (
 
 export const createNightFromAddSheet = async (
   page: Page,
-  input: { name: string; date: string; place: string; artist: string }
+  input: { name: string; date: string; place: string; artist: string; venue?: string }
 ) => {
   const sheet = await openAddSheetFromNav(page);
   await selectAddSheetEvent(page, sheet, 'New night');
@@ -69,6 +73,9 @@ export const createNightFromAddSheet = async (
   await sheet.getByLabel('Name').fill(input.name);
   await sheet.getByLabel('Date').fill(input.date);
   await addSheetPlace(sheet).fill(input.place);
+  await addSheetVenue(sheet).fill(input.venue ?? E2E_VENUE);
+  await addSheetVenue(sheet).press('Tab');
+  await expect(addSheetVenue(sheet)).toHaveValue(input.venue ?? E2E_VENUE);
   await sheet.getByRole('button', { name: 'Save' }).click();
   return openCreatedEventFromConcerts(page, input);
 };

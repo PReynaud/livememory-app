@@ -121,8 +121,9 @@ test('opens Add from nav, creates a New night with a concert, and persists', asy
   await selectAddSheetEvent(authenticatedPage, sheet, 'New night');
   await sheet.getByLabel('Artist').fill('Local Band');
   await sheet.getByLabel('Name').fill('Warehouse');
-  await sheet.getByLabel('Date').fill('2026-12-01');
+  await sheet.getByLabel('Date').fill('2099-12-01');
   await sheet.getByLabel('City').fill('Lyon');
+  await sheet.getByRole('combobox', { name: 'Venue' }).fill('Le Sucre');
   await sheet.getByRole('button', { name: 'Save' }).click();
 
   await expectConcertAddedToast(authenticatedPage);
@@ -206,6 +207,45 @@ test('nav Add onto an existing Event stores the concert', async ({ authenticated
   await expect(authenticatedPage.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(0);
   await expect(authenticatedPage.getByRole('button', { name: 'Seen: Fontaines D.C.' })).toHaveAttribute('aria-pressed', 'true');
   await expect(authenticatedPage.getByRole('button', { name: 'Attend this night' })).toHaveCount(0);
+});
+
+test('City refuses a Venue name and Venue suggests only venues of the City', async ({ authenticatedPage, account }) => {
+  await createOwnedEventRest(account, {
+    name: 'Transbo Night',
+    start: '2026-08-18',
+    place: 'Villeurbanne',
+    venue: 'Transbordeur'
+  });
+  await authenticatedPage.goto('/concerts');
+  await waitForNuxtHydration(authenticatedPage);
+
+  await authenticatedPage.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add concert' }).click();
+  const sheet = authenticatedPage.getByRole('dialog');
+  await selectAddSheetEvent(authenticatedPage, sheet, 'New night');
+  await sheet.getByLabel('Artist').fill('Eluveitie');
+  await sheet.getByLabel('Date').fill('2026-08-25');
+  const venue = sheet.getByRole('combobox', { name: 'Venue' });
+  await expect(venue).toBeDisabled();
+
+  await sheet.getByLabel('City').fill('Transbordeur');
+  await venue.fill('Main Hall');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByText(
+    'Transbordeur is a Venue in Villeurbanne. Choose Villeurbanne as the City and Transbordeur as the Venue.'
+  )).toBeVisible();
+
+  await sheet.getByLabel('City').fill('Villeurbanne');
+  await expect(venue).toHaveValue('');
+  await venue.click();
+  await venue.pressSequentially('Trans');
+  await authenticatedPage.getByRole('option', { name: 'Transbordeur', exact: true }).click();
+  await expect(venue).toHaveValue('Transbordeur');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+
+  await expectConcertAddedToast(authenticatedPage);
+  await gotoConcertsPeriod(authenticatedPage, 'past');
+  const card = authenticatedPage.locator('[data-event-card="compact"]').filter({ hasText: 'Eluveitie' });
+  await expect(card.getByTestId('event-card-meta')).toHaveText('Transbordeur, Villeurbanne');
 });
 
 const createOwnedNight = async (

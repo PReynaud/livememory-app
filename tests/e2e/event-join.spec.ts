@@ -10,6 +10,7 @@ import { concertNotesRest, concertsRest } from './helpers/concert-rest';
 import { waitForNuxtHydration } from './helpers/wait-for-hydration';
 import { LOCAL_SUPABASE_ANON_KEY, LOCAL_SUPABASE_URL } from './local-supabase';
 import type { E2EAccount } from './helpers/e2e-account';
+import { addNightVenueRest } from './helpers/owned-event-rest';
 
 const restHeaders = (accessToken: string, anonKey: string) => ({
   'apikey': anonKey,
@@ -89,6 +90,7 @@ test('signed-in joiner opens an Event URL once, sees the Bill, and lists it on C
       place: 'Paris'
     });
     const eventId = events[0]?.id;
+    await addNightVenueRest(ownerSession.supabaseUrl, ownerSession.headers, eventId!);
     expect(eventId).toBeTruthy();
 
     const concerts = await postJson<{ id: string }[]>(concertsRest(ownerSession.supabaseUrl), ownerSession.headers, {
@@ -195,6 +197,7 @@ test('signed-out Event URL redirects to Sign in and joins after sign-in', async 
       place: 'Lyon'
     });
     const eventId = events[0]?.id;
+    await addNightVenueRest(ownerSession.supabaseUrl, ownerSession.headers, eventId!);
     expect(eventId).toBeTruthy();
 
     await page.goto(`/e/${eventId}`);
@@ -232,6 +235,7 @@ test('register from an Event redirect lands on that Event and joins', async ({ p
       place: 'Nantes'
     });
     const eventId = events[0]?.id;
+    await addNightVenueRest(ownerSession.supabaseUrl, ownerSession.headers, eventId!);
     expect(eventId).toBeTruthy();
 
     await page.goto(`/e/${eventId}`);
@@ -284,6 +288,7 @@ authTest('owner Event page is the unguessable link with Share and no share sheet
     place: 'Berlin'
   });
   const eventId = events[0]?.id;
+  await addNightVenueRest(session.supabaseUrl, session.headers, eventId!);
   expect(eventId).toBeTruthy();
 
   await authenticatedPage.context().grantPermissions(['clipboard-read', 'clipboard-write']);

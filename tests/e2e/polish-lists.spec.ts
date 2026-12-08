@@ -3,6 +3,7 @@ import { waitForNuxtHydration } from './helpers/wait-for-hydration';
 import { selectAddSheetEvent } from './helpers/add-concert-sheet';
 import { LOCAL_SUPABASE_ANON_KEY, LOCAL_SUPABASE_URL } from './local-supabase';
 import type { E2EAccount } from './helpers/e2e-account';
+import { addNightVenueRest } from './helpers/owned-event-rest';
 
 const restHeaders = (accessToken: string, anonKey: string) => ({
   'apikey': anonKey,
@@ -53,6 +54,7 @@ const createEvent = async (
 
   const rows = await response.json() as { id: string }[];
   const id = rows[0]?.id;
+  await addNightVenueRest(session.supabaseUrl, session.headers, id!);
   if (!id) {
     throw new Error('Failed to create event');
   }
@@ -75,7 +77,7 @@ test('announces Home, Concerts, Event, and Profile when routes change', async ({
   const session = await signIn(account);
   const eventId = await createEvent(session, {
     name: 'Announced Night',
-    start: '2026-12-01',
+    start: '2099-12-01',
     place: 'Paris'
   });
 
@@ -119,7 +121,7 @@ test('blocks an offline Concert write with a toast and does not create the night
   await expect(sheet).toBeVisible();
   await selectAddSheetEvent(authenticatedPage, sheet, 'New night');
   await sheet.getByLabel('Artist').fill('Justice');
-  await sheet.getByLabel('Date').fill('2026-12-01');
+  await sheet.getByLabel('Date').fill('2099-12-01');
   await sheet.getByLabel('City').fill('Paris');
 
   await authenticatedPage.context().setOffline(true);

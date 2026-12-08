@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { concertNotesRest, concertsRest } from './helpers/concert-rest';
 import { createE2EAccountForTest, deleteE2EAccountForTest } from './helpers/e2e-account';
 import { LOCAL_SUPABASE_ANON_KEY, LOCAL_SUPABASE_URL } from './local-supabase';
+import { addNightVenueRest } from './helpers/owned-event-rest';
 
 const restHeaders = (accessToken: string, anonKey: string) => ({
   'apikey': anonKey,
@@ -137,6 +138,7 @@ test('notes SELECT and UPDATE are Event-owner only', async ({ page: _page }, tes
     expect(eventResponse.ok).toBe(true);
     const events = await eventResponse.json() as { id: string }[];
     const eventId = events[0]?.id;
+    await addNightVenueRest(ownerSession.supabaseUrl, ownerSession.headers, eventId!);
     expect(eventId).toBeTruthy();
 
     const concertResponse = await fetch(concertsRest(ownerSession.supabaseUrl), {
@@ -244,6 +246,7 @@ test('owner UPDATE RLS rejects a blank artist name', async ({ page: _page }, tes
     expect(eventResponse.ok).toBe(true);
     const events = await eventResponse.json() as { id: string }[];
     const eventId = events[0]?.id;
+    await addNightVenueRest(session.supabaseUrl, session.headers, eventId!);
     expect(eventId).toBeTruthy();
 
     const concertResponse = await fetch(concertsRest(session.supabaseUrl), {

@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/auth.fixture';
 import { concertsRest } from './helpers/concert-rest';
 import { openAddSheetFromNav, gotoConcertsPeriod } from './helpers/add-concert-sheet';
-import { signInRest } from './helpers/owned-event-rest';
+import { addNightVenueRest, signInRest } from './helpers/owned-event-rest';
 import { waitForNuxtHydration } from './helpers/wait-for-hydration';
 
 test('shows a festival date range and collapses one bill day', async ({ authenticatedPage, account }) => {
@@ -49,6 +49,7 @@ test('shows a festival date range and collapses one bill day', async ({ authenti
   });
   expect(night.ok).toBe(true);
   const nightId = ((await night.json()) as { id: string }[])[0]?.id;
+  await addNightVenueRest(session.supabaseUrl, session.headers, nightId!);
   expect(nightId).toBeTruthy();
 
   for (const concert of [
@@ -114,10 +115,10 @@ test('shows a festival date range and collapses one bill day', async ({ authenti
   await expect(card.getByTestId('event-card-date')).toHaveText('19/12/2026 – 22/12/2026');
 });
 
-test('Save spans the Add sheet on a phone and Stage or Scene stays optional', async ({ authenticatedPage }) => {
+test('Save spans the Add sheet on a phone', async ({ authenticatedPage }) => {
   await authenticatedPage.setViewportSize({ width: 390, height: 844 });
   const sheet = await openAddSheetFromNav(authenticatedPage);
-  await expect(sheet.getByText('Optional')).toBeVisible();
+  await expect(sheet.getByRole('combobox', { name: 'City' })).toBeVisible();
   const save = sheet.getByRole('button', { name: 'Save' });
   const sheetBox = await sheet.boundingBox();
   const saveBox = await save.boundingBox();

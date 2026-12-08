@@ -9,6 +9,7 @@ import { waitForNuxtHydration } from './helpers/wait-for-hydration';
 import { LOCAL_SUPABASE_ANON_KEY, LOCAL_SUPABASE_URL } from './local-supabase';
 import { COPY_LINK_FAILED } from '../../app/utils/copy-link';
 import { SHARED_LIST_EMPTY, SHARED_LIST_HELPER, SHARED_LIST_NOT_FOUND } from '../../shared/domain/shared-list';
+import { addNightVenueRest } from './helpers/owned-event-rest';
 
 const restHeaders = (accessToken: string, anonKey: string) => ({
   'apikey': anonKey,
@@ -244,6 +245,7 @@ test('enabled Shared List shows going/attended groups and omits notes, unset, an
       place: 'Paris'
     });
     const groupedId = grouped[0]?.id;
+    await addNightVenueRest(session.supabaseUrl, session.headers, groupedId!);
     expect(groupedId).toBeTruthy();
 
     const justice = await postJson<{ id: string }[]>(concertsRest(session.supabaseUrl), session.headers, {
@@ -284,6 +286,7 @@ test('enabled Shared List shows going/attended groups and omits notes, unset, an
       place: 'Lyon'
     });
     const compactId = compact[0]?.id;
+    await addNightVenueRest(session.supabaseUrl, session.headers, compactId!);
     expect(compactId).toBeTruthy();
     const visible = await postJson<{ id: string }[]>(concertsRest(session.supabaseUrl), session.headers, {
       event_id: compactId,
@@ -310,6 +313,7 @@ test('enabled Shared List shows going/attended groups and omits notes, unset, an
       end_date: start,
       place: 'Nice'
     });
+    await addNightVenueRest(session.supabaseUrl, session.headers, emptyBill[0]!.id);
     await postJson<{ id: string }[]>(concertsRest(session.supabaseUrl), session.headers, {
       event_id: emptyBill[0]!.id,
       artist: 'Hidden Act',
@@ -404,6 +408,7 @@ test('tapping a Shared List Event does not join until the Event URL; joined Even
       place: 'Paris'
     });
     const ownedId = owned[0]?.id;
+    await addNightVenueRest(ownerSession.supabaseUrl, ownerSession.headers, ownedId!);
     expect(ownedId).toBeTruthy();
     const going = await postJson<{ id: string }[]>(concertsRest(ownerSession.supabaseUrl), ownerSession.headers, {
       event_id: ownedId,
@@ -431,6 +436,7 @@ test('tapping a Shared List Event does not join until the Event URL; joined Even
       place: 'Lille'
     });
     const friendsId = friendsNight[0]?.id;
+    await addNightVenueRest(friendSession.supabaseUrl, friendSession.headers, friendsId!);
     expect(friendsId).toBeTruthy();
     const friendsConcert = await postJson<{ id: string }[]>(concertsRest(friendSession.supabaseUrl), friendSession.headers, {
       event_id: friendsId,
@@ -514,6 +520,7 @@ test('signed-out tap of a Shared List grouping signs in then joins the Event', a
       place: 'Paris'
     });
     const eventId = events[0]?.id;
+    await addNightVenueRest(session.supabaseUrl, session.headers, eventId!);
     expect(eventId).toBeTruthy();
     const concerts = await postJson<{ id: string }[]>(concertsRest(session.supabaseUrl), session.headers, {
       event_id: eventId,

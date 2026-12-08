@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createE2EAccountForTest, deleteE2EAccountForTest, type E2EAccount } from './helpers/e2e-account';
 import { concertNotesRest, concertsRest } from './helpers/concert-rest';
-import { signInRest } from './helpers/owned-event-rest';
+import { addNightVenueRest, signInRest } from './helpers/owned-event-rest';
 import { waitForNuxtHydration } from './helpers/wait-for-hydration';
 
 type RestSession = Awaited<ReturnType<typeof signInRest>>;
@@ -60,6 +60,7 @@ test('shows owner notes on the Event page and hides them from a joiner', async (
       place: 'Lyon'
     });
     const nightId = night[0]!.id;
+    await addNightVenueRest(session.supabaseUrl, session.headers, nightId!);
     await addConcertWithNote(session, {
       eventId: nightId,
       artist: 'The Lanterns',

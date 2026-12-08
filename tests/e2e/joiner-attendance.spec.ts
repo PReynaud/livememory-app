@@ -4,6 +4,7 @@ import { waitForNuxtHydration } from './helpers/wait-for-hydration';
 import { LOCAL_SUPABASE_ANON_KEY, LOCAL_SUPABASE_URL } from './local-supabase';
 import { concertNotesRest } from './helpers/concert-rest';
 import type { E2EAccount } from './helpers/e2e-account';
+import { addNightVenueRest } from './helpers/owned-event-rest';
 
 const restHeaders = (accessToken: string, anonKey: string) => ({
   'apikey': anonKey,
@@ -89,6 +90,7 @@ test('joiner sets, changes, and clears only their Attendance and can mark the ni
       place: 'Paris'
     });
     const eventId = events[0]?.id;
+    await addNightVenueRest(ownerSession.supabaseUrl, ownerSession.headers, eventId!);
     expect(eventId).toBeTruthy();
 
     const justice = await postJson<{ id: string }[]>(`${ownerSession.supabaseUrl}/rest/v1/concerts?select=id`, ownerSession.headers, {
