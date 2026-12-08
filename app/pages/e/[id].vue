@@ -12,6 +12,7 @@ import {
   dayConcertCountLabel,
   formatConcertClock,
   formatConcertDayLabel,
+  formatVenueLine,
   groupConcertsByDate,
   shouldShowDayHeaders
 } from '@/utils/concert-groups';
@@ -84,7 +85,10 @@ const eventLead = computed(() => {
     return '';
   }
 
-  return [formatEventDateLabel(currentEvent.value), currentEvent.value.place].filter(Boolean).join(' · ');
+  const venue = currentEvent.value.kind === 'single_night' ? eventsStore.currentStages[0]?.name : '';
+  return [formatEventDateLabel(currentEvent.value), formatVenueLine(venue, currentEvent.value.place)]
+    .filter(Boolean)
+    .join(' · ');
 });
 const showNightGoingChip = computed(() => {
   return currentEvent.value?.kind === 'single_night' && hasConcerts.value && !nightIsPast.value;
@@ -116,7 +120,8 @@ const stageName = (concert: ConcertRecord) => {
 };
 
 const concertMeta = (concert: ConcertRecord) => {
-  return [concert.time ? formatConcertClock(concert.time) : '', stageName(concert)].filter(Boolean).join(' · ');
+  const stage = currentEvent.value?.kind === 'festival' ? stageName(concert) : '';
+  return [concert.time ? formatConcertClock(concert.time) : '', stage].filter(Boolean).join(' · ');
 };
 
 const loadEvent = async (id: string) => {

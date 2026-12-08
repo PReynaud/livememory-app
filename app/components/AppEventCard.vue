@@ -90,9 +90,10 @@ const groupMeta = computed(() => {
     return formatVenueLine(sharedStageName.value, props.event.place);
   }
 
+  const venueLine = formatVenueLine(sharedStageName.value, props.event.place);
   return stackDate.value
-    ? props.event.place
-    : [formatEventDateLabel(props.event), props.event.place].filter(Boolean).join(' · ');
+    ? venueLine
+    : [formatEventDateLabel(props.event), venueLine].filter(Boolean).join(' · ');
 });
 const stackDateLabel = computed(() => {
   if (!stackDate.value) {

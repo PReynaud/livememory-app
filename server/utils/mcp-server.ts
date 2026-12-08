@@ -11,7 +11,8 @@ const createEventShape = {
   name: z.string().describe('Event name'),
   startDate: z.string().describe('Start date YYYY-MM-DD in Europe/Paris'),
   endDate: z.string().optional().describe('End date YYYY-MM-DD; required for festival'),
-  place: z.string().describe('City (not the venue / Stage)')
+  place: z.string().describe('City only, never a Venue. A Venue name is refused.'),
+  venue: z.string().optional().describe('Venue in the City; required for single_night, ignored for festival')
 };
 
 const run = async (
@@ -37,7 +38,7 @@ export const createLiveMemoryMcpServer = (client: unknown) => {
 
   server.registerTool('get_event', {
     title: 'Get event',
-    description: 'Read one Event the acting User can see, with its Concerts and Stage/Scene list.',
+    description: 'Read one Event the acting User can see, with its Concerts and Stages. A single_night has one Stage: its Venue.',
     inputSchema: {
       eventId: z.string().describe('Event id')
     }
@@ -52,18 +53,18 @@ export const createLiveMemoryMcpServer = (client: unknown) => {
   server.registerTool('update_event', {
     title: 'Update event',
     description:
-      'Update an owned Event. Date, City, and Stage rules match the UI. Pass concertDates to save Event and Concert dates together.',
+      'Update an owned Event. Date, City, Venue, and Stage rules match the UI. Pass concertDates to save Event and Concert dates together.',
     inputSchema: {
       eventId: z.string().describe('Event id'),
       name: z.string().describe('Event name'),
       startDate: z.string().describe('Start date YYYY-MM-DD'),
       endDate: z.string().optional().describe('End date YYYY-MM-DD; required for festival'),
-      place: z.string().describe('City (not the venue / Stage)'),
-      allowPlaceOverride: z.boolean().optional().describe('Whether Concerts may use a different city'),
+      place: z.string().describe('City only, never a Venue'),
+      venue: z.string().optional().describe('single_night only: the Venue in the City; every Concert uses it'),
       stages: z.array(z.object({
         id: z.string().optional(),
         name: z.string()
-      })).optional().describe('Stage/Scene list; empty means a Stage is not required'),
+      })).optional().describe('festival only: Stages, each a Venue in the festival City; empty means a Stage is not required'),
       concertDates: z.array(z.object({
         concertId: z.string(),
         date: z.string(),
@@ -99,9 +100,9 @@ export const createLiveMemoryMcpServer = (client: unknown) => {
       artist: z.string().describe('Artist or group'),
       date: z.string().describe('Concert date YYYY-MM-DD'),
       time: z.string().nullable().optional().describe('Optional clock time HH:MM'),
-      place: z.string().optional().describe('City (not the venue / Stage); required for transparent create'),
-      stageId: z.string().nullable().optional().describe('Stage/Scene id when the Event has a list'),
-      stageName: z.string().nullable().optional().describe('Venue or stage name; type to create'),
+      place: z.string().optional().describe('City only, never a Venue; required for transparent create'),
+      stageId: z.string().nullable().optional().describe('Stage id on the Event'),
+      stageName: z.string().nullable().optional().describe('Venue for a night (required for transparent create), or festival Stage name; type to create'),
       eventId: z.string().optional().describe('Existing Event id'),
       newEvent: z.object(createEventShape).optional().describe('Create this Event and add the Concert to it'),
       confirm: confirmChoiceSchema.optional().describe('attach or create when identity needs a choice')
@@ -117,9 +118,9 @@ export const createLiveMemoryMcpServer = (client: unknown) => {
       date: z.string().describe('Concert date YYYY-MM-DD'),
       time: z.string().nullable().optional().describe('Optional clock time HH:MM'),
       notes: z.string().nullable().optional().describe('Owner notes; omitted for joiners'),
-      place: z.string().optional().describe('City (not the venue / Stage)'),
-      stageId: z.string().nullable().optional().describe('Stage/Scene id'),
-      stageName: z.string().nullable().optional().describe('Venue or stage name; type to create'),
+      place: z.string().optional().describe('City only, never a Venue'),
+      stageId: z.string().nullable().optional().describe('Stage id on the Event'),
+      stageName: z.string().nullable().optional().describe('Festival Stage name; type to create. A night keeps its Venue.'),
       eventId: z.string().optional().describe('Leave unset unless also moving via update'),
       confirm: confirmChoiceSchema.optional().describe('attach or create when identity needs a choice')
     }
@@ -132,9 +133,9 @@ export const createLiveMemoryMcpServer = (client: unknown) => {
     inputSchema: {
       concertId: z.string().describe('Concert id'),
       targetEventId: z.string().describe('Target Event id owned by the acting User'),
-      place: z.string().optional().describe('City (not the venue / Stage)'),
+      place: z.string().optional().describe('City only, never a Venue'),
       stageId: z.string().nullable().optional(),
-      stageName: z.string().nullable().optional().describe('Venue or stage name; type to create'),
+      stageName: z.string().nullable().optional().describe('Festival Stage name; type to create. A night keeps its Venue.'),
       confirm: z.boolean().optional().describe('Required when joiners of the source would lose the Concert')
     }
   }, async args => run('move_concert', args, client));
@@ -151,7 +152,7 @@ export const createLiveMemoryMcpServer = (client: unknown) => {
 
   server.registerTool('list_event_stages', {
     title: 'List event stages',
-    description: 'List Stage/Scene names on an Event.',
+    description: 'List Stages on an Event. Each Stage is a Venue in the Event City.',
     inputSchema: {
       eventId: z.string().describe('Event id')
     }

@@ -322,7 +322,7 @@ describe('Home Coming up card anatomy', () => {
   });
 
   it('formats the meta line as venue then city, with whichever one exists', () => {
-    expect(formatVenueLine('Bataclan', 'Paris')).toBe('Bataclan · Paris');
+    expect(formatVenueLine('Bataclan', 'Paris')).toBe('Bataclan, Paris');
     expect(formatVenueLine('', 'Paris')).toBe('Paris');
     expect(formatVenueLine('Bataclan', '  ')).toBe('Bataclan');
     expect(formatVenueLine(null, null)).toBe('');
@@ -440,7 +440,7 @@ describe('Home featured and stats surfaces', () => {
 
   it('drops the date from the meta line whenever the date badge is shown, keeping it for screen readers', () => {
     const card = read('app/components/AppEventCard.vue');
-    expect(card).toMatch(/return stackDate\.value\s*\?\s*props\.event\.place/);
+    expect(card).toMatch(/const venueLine = formatVenueLine\(sharedStageName\.value, props\.event\.place\);\s*return stackDate\.value\s*\?\s*venueLine/);
     expect(card).toMatch(/if \(stackDate\.value\) \{\s*return \[formatVenueLine\(concertStageName\.value, concert\.value\.place\), formatConcertClock\(concert\.value\.time\)\]/);
     expect(card).toMatch(/class="sr-only"\s*data-testid="event-card-date"/);
     expect(card).toMatch(/stackDateLabel/);

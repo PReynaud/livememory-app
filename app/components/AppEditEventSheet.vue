@@ -5,14 +5,17 @@ import { storeToRefs } from 'pinia';
 import { useEditEventSheetStore } from '@/stores/edit-event-sheet';
 import { useAddConcertSheetStore } from '@/stores/add-concert-sheet';
 import { useEventsStore } from '@/stores/events';
-import { eventAllowsPlaceOverride, newStageId } from '#shared/domain/events';
+import { usePlacesStore } from '@/stores/places';
+import { EVENT_RULE_MESSAGE, newStageId } from '#shared/domain/events';
 import { JOINER_IMPACT_COPY } from '#shared/domain/membership';
+import { hasPlaceName, placeNameKey } from '#shared/domain/places';
 
 type StageDraft = { id?: string; name: string };
 
 const sheet = useEditEventSheetStore();
 const addConcertSheet = useAddConcertSheetStore();
 const eventsStore = useEventsStore();
+const placesStore = usePlacesStore();
 const toast = useToast();
 const { currentEvent, currentConcerts, currentStages } = storeToRefs(eventsStore);
 
@@ -20,7 +23,9 @@ const name = ref('');
 const startDate = ref('');
 const endDate = ref('');
 const place = ref('');
-const allowPlaceOverride = ref(false);
+const venue = ref('');
+const citySuggestions = ref<string[]>([]);
+const venueSuggestions = ref<string[]>([]);
 const stages = ref<StageDraft[]>([]);
 const concertDates = ref<Record<string, string>>({});
 const concertStages = ref<Record<string, string>>({});
@@ -28,6 +33,9 @@ const formError = ref('');
 const saving = ref(false);
 const confirmDelete = ref(false);
 const deleteHasJoiners = ref(false);
+let cityTimer: ReturnType<typeof setTimeout> | null = null;
+let venueLookup = 0;
+let filling = false;
 
 const sheetOpen = computed({
   get: () => sheet.open,
@@ -45,6 +53,8 @@ watch(() => sheet.open, (isOpen) => {
 });
 
 const isFestival = computed(() => currentEvent.value?.kind === 'festival');
+const placeFieldInvalid = computed(() => formError.value === EVENT_RULE_MESSAGE.requiredPlace);
+const venueFieldInvalid = computed(() => formError.value === EVENT_RULE_MESSAGE.requiredVenue);
 const hasConcerts = computed(() => currentConcerts.value.length > 0);
 const eventDeleteCopy = computed(() => {
   if (deleteHasJoiners.value && hasConcerts.value) {
@@ -58,7 +68,7 @@ const eventDeleteCopy = computed(() => {
   return 'This Event and all its Concerts will be deleted.';
 });
 const namedStages = computed(() => stages.value.filter(stage => stage.name.trim() && stage.id));
-const showConcertStages = computed(() => hasConcerts.value && namedStages.value.length > 0);
+const showConcertStages = computed(() => isFestival.value && hasConcerts.value && namedStages.value.length > 0);
 const stageItems = computed(() => namedStages.value.map(stage => ({
   label: stage.name.trim(),
   value: stage.id as string
@@ -70,12 +80,17 @@ const fillFromEvent = () => {
     return;
   }
 
+  filling = true;
   name.value = event.name;
   startDate.value = event.start_date;
   endDate.value = event.end_date;
   place.value = event.place;
-  allowPlaceOverride.value = eventAllowsPlaceOverride(event);
+  venue.value = event.kind === 'single_night' ? currentStages.value[0]?.name ?? '' : '';
   stages.value = currentStages.value.map(stage => ({ id: stage.id, name: stage.name }));
+  citySuggestions.value = [];
+  void loadVenues().finally(() => {
+    filling = false;
+  });
   concertDates.value = Object.fromEntries(
     currentConcerts.value.map(concert => [concert.id, concert.date])
   );
@@ -99,6 +114,47 @@ watch(() => sheet.open, async (isOpen) => {
   fillFromEvent();
 });
 
+const onCitySearch = (term: string) => {
+  if (cityTimer) {
+    clearTimeout(cityTimer);
+  }
+
+  cityTimer = setTimeout(() => {
+    void placesStore.searchCities(term).then((result) => {
+      citySuggestions.value = result.data;
+    });
+  }, 200);
+};
+
+const loadVenues = async (term = '') => {
+  const lookup = ++venueLookup;
+  const result = await placesStore.searchVenues(place.value, term);
+  if (lookup === venueLookup) {
+    venueSuggestions.value = result.data;
+  }
+
+  return result.data;
+};
+
+const onVenueSearch = (term: string) => {
+  void loadVenues(term);
+};
+
+watch(place, async (next, previous) => {
+  if (filling || placeNameKey(next) === placeNameKey(previous)) {
+    return;
+  }
+
+  const venues = await loadVenues();
+  if (isFestival.value || placeNameKey(place.value) !== placeNameKey(next)) {
+    return;
+  }
+
+  if (venue.value.trim() && !hasPlaceName(venues, venue.value)) {
+    venue.value = '';
+  }
+});
+
 const addStage = () => {
   stages.value = [...stages.value, { id: newStageId(), name: '' }];
 };
@@ -119,7 +175,7 @@ const persist = async () => {
     const event = currentEvent.value;
     const movedNight = event?.kind === 'single_night' && startDate.value !== event.start_date;
     const namedStageIds = new Set(
-      namedStages.value.flatMap(stage => (stage.id ? [stage.id] : []))
+      isFestival.value ? namedStages.value.flatMap(stage => (stage.id ? [stage.id] : [])) : []
     );
     const datePatches = currentConcerts.value
       .map((concert) => {
@@ -153,8 +209,7 @@ const persist = async () => {
       startDate: startDate.value,
       endDate: isFestival.value ? endDate.value : startDate.value,
       place: place.value,
-      allowPlaceOverride: allowPlaceOverride.value,
-      stages: stages.value,
+      ...(isFestival.value ? { stages: stages.value } : { venue: venue.value }),
       concertDates: datePatches.length > 0 ? datePatches : undefined
     });
 
@@ -289,25 +344,52 @@ const slideoverUi = {
         <UFormField
           label="City"
           name="place"
+          required
+          description="The town or city only."
+          :error="placeFieldInvalid"
         >
-          <UInput
+          <UInputMenu
+            id="edit-event-city"
             v-model="place"
+            mode="autocomplete"
+            :items="citySuggestions"
             placeholder="City"
+            :content="{ hideWhenEmpty: true }"
             class="w-full"
+            :aria-invalid="placeFieldInvalid || undefined"
+            @update:search-term="onCitySearch"
           />
         </UFormField>
 
         <UFormField
-          label="Allow a different City on each Concert"
-          name="allowPlaceOverride"
+          v-if="!isFestival"
+          label="Venue"
+          name="venue"
+          required
+          description="A venue in this City. Type a new name to add it."
+          :error="venueFieldInvalid"
         >
-          <USwitch v-model="allowPlaceOverride" />
+          <UInputMenu
+            id="edit-event-venue"
+            v-model="venue"
+            mode="autocomplete"
+            :items="venueSuggestions"
+            placeholder="Venue"
+            :disabled="!place.trim()"
+            :content="{ hideWhenEmpty: true }"
+            class="w-full"
+            :aria-invalid="venueFieldInvalid || undefined"
+            @update:search-term="onVenueSearch"
+          />
         </UFormField>
 
-        <div class="space-y-2">
+        <div
+          v-else
+          class="space-y-2"
+        >
           <div class="flex items-center justify-between gap-2">
             <p class="text-[13px] text-muted">
-              Stage or Scene
+              Stages
             </p>
             <UButton
               type="button"
@@ -325,8 +407,12 @@ const slideoverUi = {
             :name="`stage-${index}`"
           >
             <div class="flex items-center gap-2">
-              <UInput
+              <UInputMenu
                 v-model="stage.name"
+                mode="autocomplete"
+                :items="venueSuggestions"
+                placeholder="Venue in this City"
+                :content="{ hideWhenEmpty: true }"
                 class="w-full"
               />
               <UButton
@@ -378,7 +464,7 @@ const slideoverUi = {
             <USelect
               v-model="concertStages[concert.id]"
               :items="stageItems"
-              placeholder="Select a Stage or Scene"
+              placeholder="Select a Stage"
               class="w-full"
             />
           </UFormField>

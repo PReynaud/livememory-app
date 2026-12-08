@@ -138,7 +138,7 @@ describe('add concert sheet open/close state', () => {
     expect(sheet).toMatch(/confirmMove/);
   });
 
-  it('hides Stage or Scene on New festival, lists only that Event\'s stages, and omits stageName', () => {
+  it('asks for City then a Venue of that City on nights, and a Stage on festivals', () => {
     const sheet = readFileSync(resolve(process.cwd(), 'app/components/AppAddConcertSheet.vue'), 'utf8');
     const buildInput = sheet.slice(sheet.indexOf('const buildInput ='), sheet.indexOf('const persist ='));
     const festivalBlock = buildInput.slice(
@@ -147,18 +147,24 @@ describe('add concert sheet open/close state', () => {
     );
     const persist = sheet.slice(sheet.indexOf('const persist ='), sheet.indexOf('const dismissChoice ='));
     const stageItems = sheet.slice(sheet.indexOf('const stageItems ='), sheet.indexOf('const eventItems ='));
+    const placeWatch = sheet.slice(sheet.indexOf('watch(place,'), sheet.indexOf('watch(festivalDays'));
 
-    expect(sheet).toMatch(/v-if="!isNewFestival"/);
-    expect(sheet).toMatch(/label="Stage or Scene"[\s\S]{0,80}description="Optional"/);
-    expect(sheet).toMatch(/placeholder="Venue or stage"/);
-    expect(sheet).toMatch(/placeholder="City"/);
     expect(sheet).toMatch(/label="City"/);
-    expect(sheet).toMatch(/eventAllowsPlaceOverride/);
-    expect(sheet).not.toMatch(/description="City"/);
-    expect(sheet).not.toMatch(/description="Venue or stage"/);
+    expect(sheet).toMatch(/placeholder="City"/);
+    expect(sheet).toMatch(/:items="citySuggestions"/);
+    expect(sheet).toMatch(/placesStore\.searchCities/);
+    expect(sheet).toMatch(/placesStore\.searchVenues\(place\.value/);
+    expect(sheet).toMatch(/v-if="showVenueField"[\s\S]{0,40}label="Venue"[\s\S]{0,40}required/);
+    expect(sheet).toMatch(/v-else-if="isExistingFestival"[\s\S]{0,40}label="Stage"/);
+    expect(sheet).toMatch(/const placeLocked = computed\(\(\) => Boolean\(selectedEvent\.value\)\)/);
+    expect(sheet).not.toMatch(/eventAllowsPlaceOverride/);
+    expect(sheet).not.toMatch(/CATALOG_KIND\.(place|stage)/);
+    expect(sheet).not.toMatch(/Stage or Scene/);
+    expect(placeWatch).toMatch(/hasPlaceName\(venues, stageName\.value\)/);
+    expect(placeWatch).toMatch(/stageName\.value = ''/);
     expect(stageItems).toMatch(/eventStages\.value\.map/);
-    expect(stageItems).not.toMatch(/stageSuggestions/);
-    expect(sheet).not.toMatch(/CATALOG_KIND\.stage/);
+    expect(stageItems).toMatch(/venueSuggestions/);
+    expect(buildInput).toMatch(/venue: stage \?\? ''/);
     expect(festivalBlock).not.toMatch(/stageName/);
     expect(persist).toMatch(/isNewFestival\.value \? null/);
   });

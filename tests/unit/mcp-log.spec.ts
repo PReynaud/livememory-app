@@ -571,10 +571,13 @@ describe('MCP adapter wiring', () => {
     expect(server).toMatch(/join_event/);
     expect(server).toMatch(/leave_event/);
     expect(server).toMatch(/confirmChoiceSchema/);
-    expect(server).toMatch(/City \(not the venue \/ Stage\)/);
+    expect(server).toMatch(/City only, never a Venue/);
     expect(server).toMatch(/required for transparent create/);
-    expect(server).toMatch(/Venue or stage name; type to create/);
+    expect(server).toMatch(/venue: z\.string\(\)\.optional\(\)\.describe\('Venue in the City; required for single_night/);
+    expect(server).not.toMatch(/allowPlaceOverride/);
     expect(tools).toMatch(/stageName: asNullableString\(args\.stageName\)/);
+    expect(tools).toMatch(/venue: asOptionalString\(args\.venue\)/);
+    expect(tools).not.toMatch(/allowPlaceOverride/);
     expect(server).not.toMatch(/from\('events'\)/);
     expect(server).not.toMatch(/service_role/);
 
