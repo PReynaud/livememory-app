@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { useSupabaseClient, useToast } from '#imports';
+import { eventIdsMissingBills } from '@/utils/concert-list-filters';
 import { getErrorMessage } from '@/utils/error-message';
 import { notifyOfflineWrite } from '@/utils/online-write';
 import type { Database } from '@/types/database.types';
@@ -117,6 +118,8 @@ export const useEventsStore = defineStore('events', () => {
   const eventWindowEnd = ref(0);
   const allConcertsLoaded = ref(false);
   const concertEventIndex = ref<ConcertDateTimeRef[]>([]);
+  const resolvedBillEventIds = ref<Record<string, true>>({});
+  const billsInFlight = new Set<string>();
 
   const syncSessionUser = async () => {
     const { data } = await supabase.auth.getUser();
@@ -213,6 +216,15 @@ export const useEventsStore = defineStore('events', () => {
       .map(row => row.id);
   };
 
+  const eventBillReady = (eventId: string) => {
+    if (resolvedBillEventIds.value[eventId]) {
+      return true;
+    }
+
+    const loadedIds = new Set(concerts.value.map(concert => concert.id));
+    return eventIdsMissingBills([eventId], concertEventIndex.value, loadedIds).length === 0;
+  };
+
   const stagesForEvent = (eventId: string) => {
     return stagesByEventId.value[eventId] ?? [];
   };
@@ -287,6 +299,7 @@ export const useEventsStore = defineStore('events', () => {
       }
 
       events.value = result.data ?? [];
+      resolvedBillEventIds.value = {};
 
       const indexedConcerts = await listConcertEventIds(concertsClient());
       concertEventIndex.value = indexedConcerts.error ? [] : (indexedConcerts.data ?? []);
@@ -367,6 +380,42 @@ export const useEventsStore = defineStore('events', () => {
       return { data: null, error: errorMessage };
     } finally {
       loadingMore.value = false;
+    }
+  };
+
+  const ensureConcertBillsLoaded = async (eventIds: string[]) => {
+    const loadedIds = new Set(concerts.value.map(concert => concert.id));
+    const missing = eventIdsMissingBills(eventIds, concertEventIndex.value, loadedIds)
+      .filter(eventId => !resolvedBillEventIds.value[eventId] && !billsInFlight.has(eventId));
+    if (missing.length === 0) {
+      return { data: concerts.value, error: null };
+    }
+
+    for (const eventId of missing) {
+      billsInFlight.add(eventId);
+    }
+
+    try {
+      const listedConcerts = await listConcertsForEventIds(concertsClient(), missing);
+      if (listedConcerts.error) {
+        error.value = listedConcerts.error.message;
+        return { data: null, error: listedConcerts.error.message };
+      }
+
+      mergeConcertsForEvents(missing, listedConcerts.data ?? []);
+      resolvedBillEventIds.value = {
+        ...resolvedBillEventIds.value,
+        ...Object.fromEntries(missing.map(eventId => [eventId, true]))
+      };
+      return { data: concerts.value, error: null };
+    } catch (err: unknown) {
+      const errorMessage = getErrorMessage(err, 'Failed to load events');
+      error.value = errorMessage;
+      return { data: null, error: errorMessage };
+    } finally {
+      for (const eventId of missing) {
+        billsInFlight.delete(eventId);
+      }
     }
   };
 
@@ -544,6 +593,7 @@ export const useEventsStore = defineStore('events', () => {
     }
 
     concerts.value = listedConcerts.data ?? [];
+    resolvedBillEventIds.value = {};
     concertEventIndex.value = concerts.value.map(row => ({
       id: row.id,
       event_id: row.event_id,
@@ -1091,6 +1141,7 @@ export const useEventsStore = defineStore('events', () => {
     error,
     concertsForEvent,
     concertIdsForEvent,
+    eventBillReady,
     stagesForEvent,
     featuredEvents,
     visibleEvents,
@@ -1107,6 +1158,7 @@ export const useEventsStore = defineStore('events', () => {
     loadingMore,
     fetchEvents,
     loadMoreEvents,
+    ensureConcertBillsLoaded,
     fetchEvent,
     createOwnedEvent,
     updateOwnedEvent,

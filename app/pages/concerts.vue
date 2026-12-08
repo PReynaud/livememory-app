@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { definePageMeta, useToast } from '#imports';
 import { storeToRefs } from 'pinia';
 import { useAddConcertSheetStore } from '@/stores/add-concert-sheet';
@@ -68,7 +68,7 @@ const eventsOnList = (rows: typeof buckets.value.past) => {
 const upcomingEvents = computed(() => eventsOnList(buckets.value.upcoming));
 const pastEvents = computed(() => eventsOnList(buckets.value.past));
 const sourceEvents = computed(() => {
-  return tab.value === 'upcoming' ? upcomingEvents.value : buckets.value.past;
+  return tab.value === 'upcoming' ? upcomingEvents.value : pastEvents.value;
 });
 const activeFilters = computed(() => filtersFor(tab.value));
 const filteredEvents = computed(() => filterEventsByConcertFilters(
@@ -100,7 +100,11 @@ const listedEvents = computed(() => {
     attendanceByConcertId.value
   ));
 });
-const yearGroups = computed(() => groupEventsByYear(listedEvents.value));
+const displayEvents = computed(() => {
+  return listedEvents.value.filter(event => eventsStore.eventBillReady(event.id));
+});
+const billsPending = computed(() => displayEvents.value.length < listedEvents.value.length);
+const yearGroups = computed(() => groupEventsByYear(displayEvents.value));
 const filterCount = computed(() => activeCount(tab.value));
 const catalog = computed(() => {
   const bucket = tab.value === 'upcoming' ? upcomingEvents.value : pastEvents.value;
@@ -138,6 +142,15 @@ const showAddCta = computed(() => {
 const retryLoad = () => {
   void eventsStore.fetchEvents();
 };
+
+watch(listedEvents, (events) => {
+  const missing = events.filter(event => !eventsStore.eventBillReady(event.id));
+  if (missing.length === 0) {
+    return;
+  }
+
+  void eventsStore.ensureConcertBillsLoaded(missing.map(event => event.id));
+}, { immediate: true });
 
 const onTabChange = (next: ListTab) => {
   setTab(next);
@@ -209,6 +222,11 @@ if (import.meta.server) {
           />
         </section>
 
+        <AppListSkeleton
+          v-else-if="displayEvents.length === 0"
+          variant="groups"
+        />
+
         <div
           v-else
           class="space-y-6"
@@ -235,7 +253,7 @@ if (import.meta.server) {
             />
           </section>
           <p
-            v-if="loadingMore"
+            v-if="billsPending || loadingMore"
             data-testid="loading-more"
             class="text-sm text-muted"
           >

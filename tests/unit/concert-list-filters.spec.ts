@@ -10,6 +10,7 @@ import {
   concertListFilterCount,
   concertsVisibleOnList,
   emptyConcertListFilters,
+  eventIdsMissingBills,
   eventMatchesConcertFilters,
   eventVisibleOnConcertList,
   EVENTS_LIST_WINDOW,
@@ -254,6 +255,30 @@ describe('groupEventsByYear', () => {
   });
 });
 
+describe('eventIdsMissingBills', () => {
+  it('asks for an older filtered event whose artists are not loaded yet', () => {
+    const recent = eventAt('recent', 'Recent night', '2026-08-01');
+    const older = eventAt('halle', 'Soirée du 11/09/2017 à Halle Tony Garnier (Lyon)', '2017-09-11');
+    const index = [
+      { id: 'c-recent', event_id: recent.id },
+      { id: 'c-halle-1', event_id: older.id },
+      { id: 'c-halle-2', event_id: older.id }
+    ];
+    const loaded = new Set(['c-recent']);
+    const filtered = filterEventsByConcertFilters(
+      [recent, older],
+      () => [],
+      {},
+      { ids: ['year:2017'], artistQuery: '' }
+    );
+
+    expect(eventIdsMissingBills(filtered.map(event => event.id), index, loaded)).toEqual([older.id]);
+    expect(eventIdsMissingBills([recent.id], index, loaded)).toEqual([]);
+    expect(eventIdsMissingBills([older.id], index, new Set(['c-halle-1', 'c-halle-2']))).toEqual([]);
+    expect(eventIdsMissingBills(['unknown'], index, loaded)).toEqual([]);
+  });
+});
+
 describe('concerts list wiring', () => {
   const read = (relative: string) => readFileSync(resolve(process.cwd(), relative), 'utf8');
 
@@ -267,6 +292,10 @@ describe('concerts list wiring', () => {
     expect(list).toMatch(/buckets\.value\.upcoming\.length/);
     expect(list).toMatch(/:concerts="billFor\(event\.id\)"/);
     expect(list).toMatch(/:past-count="pastEvents\.length"/);
+    expect(list).toMatch(/pastEvents\.value/);
+    expect(list).toMatch(/eventBillReady/);
+    expect(list).toMatch(/ensureConcertBillsLoaded/);
+    expect(read('app/stores/events.ts')).toMatch(/ensureConcertBillsLoaded/);
     expect(eventPage).not.toMatch(/concertsVisibleOnList/);
     expect(read('app/pages/home.vue')).not.toMatch(/concertsVisibleOnList/);
   });

@@ -254,6 +254,24 @@ export const paginateConcertEvents = (events: EventRecord[], limit: number) => {
   return events.slice(0, Math.max(0, limit));
 };
 
+export const eventIdsMissingBills = (
+  eventIds: string[],
+  index: ReadonlyArray<{ id: string; event_id: string }>,
+  loadedIds: ReadonlySet<string>
+) => {
+  const neededByEvent = new Map<string, string[]>();
+  for (const row of index) {
+    const needed = neededByEvent.get(row.event_id) ?? [];
+    needed.push(row.id);
+    neededByEvent.set(row.event_id, needed);
+  }
+
+  return eventIds.filter((eventId) => {
+    const needed = neededByEvent.get(eventId) ?? [];
+    return needed.some(id => !loadedIds.has(id));
+  });
+};
+
 export type EventYearGroup = {
   year: string;
   events: EventRecord[];
