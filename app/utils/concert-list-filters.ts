@@ -45,6 +45,24 @@ export const concertListFilterCount = (filters: ConcertListFilterState) => {
   return filters.ids.length + (filters.artistQuery.trim() ? 1 : 0);
 };
 
+export const concertsVisibleOnList = <T extends { id: string }>(
+  concerts: T[],
+  attendance: AttendanceMap
+) => {
+  return concerts.filter(concert => attendance[concert.id] !== 'missed');
+};
+
+export const eventVisibleOnConcertList = (
+  concertIds: string[],
+  attendance: AttendanceMap
+) => {
+  if (concertIds.length === 0) {
+    return true;
+  }
+
+  return concertIds.some(id => attendance[id] !== 'missed');
+};
+
 export const normalizePlaceKey = (place: string) => place.trim().toLowerCase();
 
 export const placeFilterId = (place: string) => `place:${normalizePlaceKey(place)}`;
@@ -234,6 +252,24 @@ export const filterEventsByConcertFilters = (
 
 export const paginateConcertEvents = (events: EventRecord[], limit: number) => {
   return events.slice(0, Math.max(0, limit));
+};
+
+export const eventIdsMissingBills = (
+  eventIds: string[],
+  index: ReadonlyArray<{ id: string; event_id: string }>,
+  loadedIds: ReadonlySet<string>
+) => {
+  const neededByEvent = new Map<string, string[]>();
+  for (const row of index) {
+    const needed = neededByEvent.get(row.event_id) ?? [];
+    needed.push(row.id);
+    neededByEvent.set(row.event_id, needed);
+  }
+
+  return eventIds.filter((eventId) => {
+    const needed = neededByEvent.get(eventId) ?? [];
+    return needed.some(id => !loadedIds.has(id));
+  });
 };
 
 export type EventYearGroup = {

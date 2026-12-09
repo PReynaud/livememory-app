@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { definePageMeta, useToast } from '#imports';
 import { storeToRefs } from 'pinia';
 import { useAddConcertSheetStore } from '@/stores/add-concert-sheet';
@@ -10,6 +10,8 @@ import { CONCERT_LIST_COPY } from '@/utils/concert-list-copy';
 import {
   buildConcertFilterCatalog,
   concertFilterChips,
+  concertsVisibleOnList,
+  eventVisibleOnConcertList,
   EVENTS_LIST_WINDOW,
   filterEventsByConcertFilters,
   groupEventsByYear,
@@ -42,6 +44,7 @@ const {
 const {
   events,
   visibleEvents,
+  attendanceByConcertId,
   loading,
   loadingMore,
   error
@@ -50,38 +53,65 @@ const {
 const hasEvents = computed(() => events.value.length > 0);
 const showSkeleton = computed(() => loading.value && !error.value && !hasEvents.value);
 const buckets = computed(() => splitEventsForConcerts(events.value));
-const upcomingEvents = computed(() => buckets.value.upcoming);
+const billFor = (eventId: string) => {
+  return concertsVisibleOnList(
+    eventsStore.concertsForEvent(eventId),
+    attendanceByConcertId.value
+  );
+};
+const eventsOnList = (rows: typeof buckets.value.past) => {
+  return rows.filter(event => eventVisibleOnConcertList(
+    eventsStore.concertIdsForEvent(event.id),
+    attendanceByConcertId.value
+  ));
+};
+const upcomingEvents = computed(() => eventsOnList(buckets.value.upcoming));
+const pastEvents = computed(() => eventsOnList(buckets.value.past));
 const sourceEvents = computed(() => {
-  return tab.value === 'upcoming' ? upcomingEvents.value : buckets.value.past;
+  return tab.value === 'upcoming' ? upcomingEvents.value : pastEvents.value;
 });
 const activeFilters = computed(() => filtersFor(tab.value));
 const filteredEvents = computed(() => filterEventsByConcertFilters(
   sourceEvents.value,
-  eventsStore.concertsForEvent,
-  eventsStore.attendanceByConcertId,
+  billFor,
+  attendanceByConcertId.value,
   activeFilters.value
 ));
 const pastPageSize = computed(() => {
   return Math.max(
     EVENTS_LIST_WINDOW,
-    visibleEvents.value.length - upcomingEvents.value.length
+    visibleEvents.value.length - buckets.value.upcoming.length
   );
 });
-const listedEvents = computed(() => {
+const pagedEvents = computed(() => {
   if (tab.value !== 'past') {
     return filteredEvents.value;
   }
 
   return paginateConcertEvents(filteredEvents.value, pastPageSize.value);
 });
-const yearGroups = computed(() => groupEventsByYear(listedEvents.value));
+const listedEvents = computed(() => {
+  if (tab.value !== 'past') {
+    return pagedEvents.value;
+  }
+
+  return pagedEvents.value.filter(event => eventVisibleOnConcertList(
+    eventsStore.concertIdsForEvent(event.id),
+    attendanceByConcertId.value
+  ));
+});
+const displayEvents = computed(() => {
+  return listedEvents.value.filter(event => eventsStore.eventBillReady(event.id));
+});
+const billsPending = computed(() => displayEvents.value.length < listedEvents.value.length);
+const yearGroups = computed(() => groupEventsByYear(displayEvents.value));
 const filterCount = computed(() => activeCount(tab.value));
 const catalog = computed(() => {
-  const bucket = tab.value === 'upcoming' ? upcomingEvents.value : buckets.value.past;
+  const bucket = tab.value === 'upcoming' ? upcomingEvents.value : pastEvents.value;
   return buildConcertFilterCatalog(bucket, tab.value);
 });
 const sheetCatalog = computed(() => {
-  const bucket = sheetTab.value === 'upcoming' ? upcomingEvents.value : buckets.value.past;
+  const bucket = sheetTab.value === 'upcoming' ? upcomingEvents.value : pastEvents.value;
   return buildConcertFilterCatalog(bucket, sheetTab.value);
 });
 const chips = computed(() => concertFilterChips(activeFilters.value, catalog.value));
@@ -94,7 +124,7 @@ const isFilteredEmpty = computed(() => {
   return sourceEvents.value.length > 0 && filteredEvents.value.length === 0;
 });
 const showLoadMore = computed(() => {
-  return tab.value === 'past' && !error.value && listedEvents.value.length < filteredEvents.value.length;
+  return tab.value === 'past' && !error.value && pagedEvents.value.length < filteredEvents.value.length;
 });
 const emptyCopy = computed(() => {
   if (isFilteredEmpty.value) {
@@ -112,6 +142,15 @@ const showAddCta = computed(() => {
 const retryLoad = () => {
   void eventsStore.fetchEvents();
 };
+
+watch(listedEvents, (events) => {
+  const missing = events.filter(event => !eventsStore.eventBillReady(event.id));
+  if (missing.length === 0) {
+    return;
+  }
+
+  void eventsStore.ensureConcertBillsLoaded(missing.map(event => event.id));
+}, { immediate: true });
 
 const onTabChange = (next: ListTab) => {
   setTab(next);
@@ -150,7 +189,7 @@ if (import.meta.server) {
       <AppEventListControls
         :tab="tab"
         :upcoming-count="upcomingEvents.length"
-        :past-count="buckets.past.length"
+        :past-count="pastEvents.length"
         :filter-count="filterCount"
         :chips="chips"
         :hint="filterHint"
@@ -183,6 +222,11 @@ if (import.meta.server) {
           />
         </section>
 
+        <AppListSkeleton
+          v-else-if="displayEvents.length === 0"
+          variant="groups"
+        />
+
         <div
           v-else
           class="space-y-6"
@@ -204,12 +248,12 @@ if (import.meta.server) {
               v-for="event in group.events"
               :key="event.id"
               :event="event"
-              :concerts="eventsStore.concertsForEvent(event.id)"
+              :concerts="billFor(event.id)"
               variant="row"
             />
           </section>
           <p
-            v-if="loadingMore"
+            v-if="billsPending || loadingMore"
             data-testid="loading-more"
             class="text-sm text-muted"
           >

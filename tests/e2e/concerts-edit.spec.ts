@@ -126,6 +126,6 @@ test('compact card eye toggles seen and does not open Edit', async ({ authentica
 
   await compact.getByRole('button', { name: 'Seen: Justice' }).click();
   await expect(authenticatedPage.getByRole('dialog')).toHaveCount(0);
-  await expect(compact.getByRole('button', { name: 'Seen: Justice' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(compact.getByRole('button', { name: 'Seen: Justice' })).toHaveAttribute('data-seen', 'false');
+  await expect(authenticatedPage.locator('[data-event-card="compact"]')).toHaveCount(0);
+  await expect(authenticatedPage.getByText('Justice')).toHaveCount(0);
 });

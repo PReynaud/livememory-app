@@ -30,15 +30,18 @@ test('logs a past one-performer show from nav Add without picking an Event', asy
   const eye = compact.getByRole('button', { name: 'Seen: Justice' });
   await expect(eye).toHaveAttribute('aria-pressed', 'true');
   await expect(eye).toBeEnabled();
+  const eventHref = await compact.getByRole('link').getAttribute('href');
 
   await eye.click();
   await expect(authenticatedPage).toHaveURL(/\/concerts/);
-  await expect(eye).toHaveAttribute('aria-pressed', 'false');
+  await expect(authenticatedPage.locator('[data-event-card="compact"]')).toHaveCount(0);
+  await expect(authenticatedPage.getByText('Justice')).toHaveCount(0);
 
-  await compact.getByRole('link').click();
+  await authenticatedPage.goto(eventHref ?? '');
   await expect(authenticatedPage).toHaveURL(/\/e\/[0-9a-f-]{36}$/i);
   await expect(authenticatedPage.getByRole('heading', { name: 'Concerts on 10/08/2026 at Berghain, Berlin' })).toBeVisible();
   await expect(authenticatedPage.getByText('Justice')).toBeVisible();
+  await expect(authenticatedPage.getByRole('button', { name: 'Seen: Justice' })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('defaults future transparent Attendance to Going and groups after a second Concert', async ({ authenticatedPage }) => {

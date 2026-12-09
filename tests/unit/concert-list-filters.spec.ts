@@ -1,12 +1,18 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { splitEventsForConcerts, type EventRecord } from '../../shared/domain/events';
+import { groupConcertsByDate } from '../../app/utils/concert-groups';
 import type { ConcertRecord } from '../../shared/domain/concerts';
 import {
   buildConcertFilterCatalog,
   concertFilterChips,
   concertListFilterCount,
+  concertsVisibleOnList,
   emptyConcertListFilters,
+  eventIdsMissingBills,
   eventMatchesConcertFilters,
+  eventVisibleOnConcertList,
   EVENTS_LIST_WINDOW,
   filterEventsByConcertFilters,
   groupEventsByYear,
@@ -42,6 +48,61 @@ const concertAt = (
   date,
   time: null,
   place: 'Paris'
+});
+
+describe('concerts list hides missed artists', () => {
+  const seen = concertAt('seen', 'fest', 'Swamp Coffin', '2026-08-19');
+  const missed = concertAt('missed', 'fest', 'The Grey', '2026-08-19');
+  const unset = concertAt('unset', 'fest', 'Svalbard', '2026-08-19');
+
+  it('drops missed concerts and keeps seen ones, including a day that becomes empty', () => {
+    const attendance = {
+      seen: 'attended' as const,
+      missed: 'missed' as const,
+      later: 'missed' as const,
+      going: 'going' as const
+    };
+    const later = concertAt('later', 'fest', 'CHALK HANDS', '2026-08-20');
+    const going = concertAt('going', 'fest', 'Muse', '2026-12-01');
+
+    expect(concertsVisibleOnList([seen, missed, unset, later, going], attendance).map(row => row.artist)).toEqual([
+      'Swamp Coffin',
+      'Svalbard',
+      'Muse'
+    ]);
+    expect(eventVisibleOnConcertList(['going'], attendance)).toBe(true);
+    expect(groupConcertsByDate(concertsVisibleOnList([seen, missed, later], attendance)).map(group => group.date)).toEqual([
+      '2026-08-19'
+    ]);
+    expect(eventVisibleOnConcertList(['seen', 'missed'], attendance)).toBe(true);
+    expect(eventVisibleOnConcertList(['missed'], attendance)).toBe(false);
+    expect(eventVisibleOnConcertList([], attendance)).toBe(true);
+  });
+
+  it('does not keep an event in the filtered list when the only artist match is missed', () => {
+    const festival = eventAt('fest', 'ArcTanGent 2026', '2026-08-19', {
+      kind: 'festival',
+      end_date: '2026-08-22',
+      place: 'Compton Martin'
+    });
+    const visible = concertsVisibleOnList(
+      [seen, missed],
+      { seen: 'attended', missed: 'missed' }
+    );
+
+    expect(filterEventsByConcertFilters(
+      [festival],
+      () => visible,
+      { seen: 'attended', missed: 'missed' },
+      { ids: [], artistQuery: 'grey' }
+    )).toEqual([]);
+    expect(filterEventsByConcertFilters(
+      [festival],
+      () => visible,
+      { seen: 'attended', missed: 'missed' },
+      { ids: [], artistQuery: 'swamp' }
+    )).toEqual([festival]);
+  });
 });
 
 describe('splitEventsForConcerts', () => {
@@ -191,5 +252,51 @@ describe('groupEventsByYear', () => {
 
   it('returns no groups for an empty list', () => {
     expect(groupEventsByYear([])).toEqual([]);
+  });
+});
+
+describe('eventIdsMissingBills', () => {
+  it('asks for an older filtered event whose artists are not loaded yet', () => {
+    const recent = eventAt('recent', 'Recent night', '2026-08-01');
+    const older = eventAt('halle', 'Soirée du 11/09/2017 à Halle Tony Garnier (Lyon)', '2017-09-11');
+    const index = [
+      { id: 'c-recent', event_id: recent.id },
+      { id: 'c-halle-1', event_id: older.id },
+      { id: 'c-halle-2', event_id: older.id }
+    ];
+    const loaded = new Set(['c-recent']);
+    const filtered = filterEventsByConcertFilters(
+      [recent, older],
+      () => [],
+      {},
+      { ids: ['year:2017'], artistQuery: '' }
+    );
+
+    expect(eventIdsMissingBills(filtered.map(event => event.id), index, loaded)).toEqual([older.id]);
+    expect(eventIdsMissingBills([recent.id], index, loaded)).toEqual([]);
+    expect(eventIdsMissingBills([older.id], index, new Set(['c-halle-1', 'c-halle-2']))).toEqual([]);
+    expect(eventIdsMissingBills(['unknown'], index, loaded)).toEqual([]);
+  });
+});
+
+describe('concerts list wiring', () => {
+  const read = (relative: string) => readFileSync(resolve(process.cwd(), relative), 'utf8');
+
+  it('filters the concerts list bill and leaves the event page bill intact', () => {
+    const list = read('app/pages/concerts.vue');
+    const eventPage = read('app/pages/e/[id].vue');
+
+    expect(list).toMatch(/concertsVisibleOnList/);
+    expect(list).toMatch(/eventVisibleOnConcertList/);
+    expect(list).toMatch(/concertIdsForEvent/);
+    expect(list).toMatch(/buckets\.value\.upcoming\.length/);
+    expect(list).toMatch(/:concerts="billFor\(event\.id\)"/);
+    expect(list).toMatch(/:past-count="pastEvents\.length"/);
+    expect(list).toMatch(/pastEvents\.value/);
+    expect(list).toMatch(/eventBillReady/);
+    expect(list).toMatch(/ensureConcertBillsLoaded/);
+    expect(read('app/stores/events.ts')).toMatch(/ensureConcertBillsLoaded/);
+    expect(eventPage).not.toMatch(/concertsVisibleOnList/);
+    expect(read('app/pages/home.vue')).not.toMatch(/concertsVisibleOnList/);
   });
 });
