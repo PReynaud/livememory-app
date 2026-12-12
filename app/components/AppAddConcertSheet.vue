@@ -6,6 +6,11 @@ import { useAddConcertSheetStore } from '@/stores/add-concert-sheet';
 import { useEditEventSheetStore } from '@/stores/edit-event-sheet';
 import { useEventsStore, type EventRecord } from '@/stores/events';
 import { eachCivilDateInclusive, formatDayChipParts, formatVenueLine } from '@/utils/concert-groups';
+import {
+  decideAddConcertOutcome,
+  type AddConcertOutcomeStep,
+  type AddConcertWriteView
+} from '#shared/domain/add-concert-protocol';
 import { CONCERT_RULE_MESSAGE, transparentSingleNightName } from '#shared/domain/concerts';
 import { JOINER_IMPACT_COPY } from '#shared/domain/membership';
 import { CATALOG_KIND } from '#shared/domain/catalog';
@@ -461,6 +466,48 @@ const buildInput = (artistName: string, confirm?: 'attach' | 'create') => {
   };
 };
 
+const toAddConcertWrite = (result: {
+  outcome: AddConcertWriteView['outcome'];
+  error: string | null;
+  data: { event_id: string } | null;
+}): AddConcertWriteView => ({
+  outcome: result.outcome,
+  error: result.error,
+  concert: result.data ? { eventId: result.data.event_id } : null
+});
+
+const settleAddConcertStep = async (
+  step: Exclude<AddConcertOutcomeStep, { kind: 'continue' }>
+) => {
+  if (step.kind === 'needs_choice') {
+    pendingChoice.value = true;
+    return;
+  }
+
+  pendingChoice.value = false;
+
+  if (step.kind === 'impossible_place' || step.kind === 'error') {
+    formError.value = step.message;
+    return;
+  }
+
+  if (step.kind === 'attached') {
+    if (step.notice) {
+      toast.add({ title: step.notice });
+    }
+
+    sheet.closeSheet();
+    await navigateTo('/e/' + step.eventId);
+    return;
+  }
+
+  toast.add({ title: step.notice });
+  sheet.closeSheet();
+  if (step.navigateToEventId) {
+    await navigateTo('/e/' + step.navigateToEventId);
+  }
+};
+
 const persist = async (confirm?: 'attach' | 'create') => {
   if (saving.value) {
     return;
@@ -509,42 +556,13 @@ const persist = async (confirm?: 'attach' | 'create') => {
         ...(moved && targetEventId ? { eventId: targetEventId } : {})
       });
 
-      if (result.outcome === 'needs_choice') {
-        pendingChoice.value = true;
-        return;
-      }
-
-      pendingChoice.value = false;
-
-      if (result.outcome === 'impossible_place') {
-        formError.value = result.error ?? CONCERT_RULE_MESSAGE.impossiblePlace;
-        return;
-      }
-
-      if (result.outcome === 'attached' && result.data) {
-        const attachedToIntended
-          = picker.value === result.data.event_id
-            && picker.value !== NEW_NIGHT
-            && picker.value !== NEW_FESTIVAL;
-        if (!attachedToIntended) {
-          toast.add({ title: CONCERT_RULE_MESSAGE.otherEvent });
-        }
-
-        sheet.closeSheet();
-        await navigateTo('/e/' + result.data.event_id);
-        return;
-      }
-
-      if (result.error) {
-        formError.value = result.error;
-        return;
-      }
-
-      toast.add({ title: 'Concert saved.' });
-      sheet.closeSheet();
-      if (moved && targetEventId) {
-        await navigateTo('/e/' + targetEventId);
-      }
+      await settleAddConcertStep(decideAddConcertOutcome({
+        result: toAddConcertWrite(result),
+        mode: 'edit',
+        intendedEventId: picker.value,
+        draftingNewEvent: picker.value === NEW_NIGHT || picker.value === NEW_FESTIVAL,
+        movedToEventId: moved && targetEventId ? targetEventId : null
+      }));
       return;
     }
 
@@ -582,40 +600,22 @@ const persist = async (confirm?: 'attach' | 'create') => {
           : buildInput(name, index === 0 ? confirm : undefined)
       );
 
-      if (result.outcome === 'needs_choice') {
-        pendingChoice.value = true;
-        return;
+      const step: AddConcertOutcomeStep = decideAddConcertOutcome({
+        result: toAddConcertWrite(result),
+        mode: 'create',
+        intendedEventId,
+        draftingNewEvent: openingNewEvent,
+        createdEventId
+      });
+
+      if (step.kind === 'continue') {
+        pendingChoice.value = false;
+        createdEventId = step.createdEventId;
+        continue;
       }
 
-      pendingChoice.value = false;
-
-      if (result.outcome === 'impossible_place') {
-        formError.value = result.error ?? CONCERT_RULE_MESSAGE.impossiblePlace;
-        return;
-      }
-
-      if (result.outcome === 'attached' && result.data) {
-        const attachedToIntended
-          = intendedEventId === result.data.event_id
-            && intendedEventId !== NEW_NIGHT
-            && intendedEventId !== NEW_FESTIVAL;
-        if (!attachedToIntended) {
-          toast.add({ title: CONCERT_RULE_MESSAGE.otherEvent });
-        }
-
-        sheet.closeSheet();
-        await navigateTo('/e/' + result.data.event_id);
-        return;
-      }
-
-      if (result.error && !result.data) {
-        formError.value = result.error;
-        return;
-      }
-
-      if (result.data && openingNewEvent && !createdEventId) {
-        createdEventId = result.data.event_id;
-      }
+      await settleAddConcertStep(step);
+      return;
     }
 
     toast.add({ title: names.length > 1 ? 'Concerts added.' : 'Concert added.' });

@@ -108,19 +108,26 @@ describe('add concert sheet open/close state', () => {
     expect(sheet).not.toMatch(/username|user_id/);
   });
 
-  it('runs Concert identity on edit and keeps the draft for needs_choice', () => {
+  it('runs the Add-Concert protocol on edit and keeps the draft for needs_choice', () => {
     const sheet = readFileSync(resolve(process.cwd(), 'app/components/AppAddConcertSheet.vue'), 'utf8');
     const persist = sheet.slice(sheet.indexOf('const persist ='), sheet.indexOf('const dismissChoice ='));
     const editBlock = persist.slice(
       persist.indexOf('updateOwnedConcert'),
       persist.indexOf('createOwnedConcert')
     );
+    const settle = sheet.slice(
+      sheet.indexOf('const settleAddConcertStep'),
+      sheet.indexOf('const persist =')
+    );
 
     expect(editBlock).toMatch(/confirm/);
-    expect(editBlock).toMatch(/needs_choice/);
-    expect(editBlock).toMatch(/pendingChoice\.value = true/);
-    expect(editBlock).toMatch(/impossible_place/);
-    expect(editBlock).toMatch(/attached/);
+    expect(editBlock).toMatch(/decideAddConcertOutcome/);
+    expect(editBlock).toMatch(/mode: 'edit'/);
+    expect(editBlock).toMatch(/draftingNewEvent: picker\.value === NEW_NIGHT \|\| picker\.value === NEW_FESTIVAL/);
+    expect(settle).toMatch(/step\.kind === 'needs_choice'/);
+    expect(settle).toMatch(/pendingChoice\.value = true/);
+    expect(settle.indexOf('needs_choice')).toBeLessThan(settle.indexOf('closeSheet'));
+    expect(persist).toMatch(/draftingNewEvent: openingNewEvent/);
     expect(persist).not.toMatch(/dismissChoice[\s\S]{0,80}closeSheet/);
   });
 
