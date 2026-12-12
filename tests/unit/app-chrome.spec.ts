@@ -18,14 +18,15 @@ describe('Live Pulse app chrome', () => {
     expect(nav).not.toMatch(/'text-primary'/);
   });
 
-  it('keeps four destinations (Home, Concerts, Add, Profile) plus the Ask assistant control', () => {
+  it('keeps Home, Souvenirs, Concerts, Add, and Profile, plus the Ask assistant control', () => {
     const linkTargets = [...template.matchAll(/<NuxtLink\b/g)].length;
     const buttons = [...template.matchAll(/<button\b/g)].length;
     expect(linkTargets).toBe(2);
     expect(buttons).toBe(2);
     expect(nav).toMatch(/to: '\/home', label: 'Home'/);
+    expect(nav).toMatch(/to: '\/souvenirs', label: 'Souvenirs'/);
     expect(nav).toMatch(/to: '\/concerts', label: 'Concerts'/);
-    expect(nav).toMatch(/to: '\/home', label: 'Home'[\s\S]*to: '\/concerts'[\s\S]*\] as const/);
+    expect(nav).toMatch(/to: '\/home', label: 'Home'[\s\S]*to: '\/souvenirs', label: 'Souvenirs'[\s\S]*to: '\/concerts'[\s\S]*\] as const/);
     expect(template).toMatch(/aria-label="Add concert"/);
     expect(template).toMatch(/to="\/profile"/);
     expect(nav).not.toMatch(/\/mcp|Settings|Shared list|i-lucide-search|i-lucide-bell/);

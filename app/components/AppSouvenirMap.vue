@@ -1,6 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { SouvenirBubble } from '#shared/domain/souvenirs';
+import land from '#shared/domain/data/map-land.json';
+
+// World coasts are Natural Earth. Metropolitan France is drawn as régions so a bubble sits on its region.
+
+type Ring = [number, number][];
+type Polygon = Ring[];
+type LandFile = {
+  world: Polygon[];
+  france: Polygon[];
+};
+
+const outlines = land as unknown as LandFile;
 
 const props = defineProps<{
   bubbles: SouvenirBubble[];
@@ -8,68 +20,92 @@ const props = defineProps<{
 
 const WIDTH = 320;
 const HEIGHT = 220;
-const PAD_X = 58;
-const PAD_TOP = 28;
-const PAD_BOTTOM = 64;
 
-const labelLines = (label: string) => {
-  if (label.length <= 18) {
-    return [label];
-  }
-
-  const hyphen = label.indexOf('-');
-  if (hyphen > 0 && hyphen < label.length - 1) {
-    return [label.slice(0, hyphen), label.slice(hyphen + 1)];
-  }
-
-  const space = label.lastIndexOf(' ');
-  if (space > 0) {
-    return [label.slice(0, space), label.slice(space + 1)];
-  }
-
-  return [label];
-};
-
-const labelX = (x: number, label: string) => {
-  const widest = Math.max(...labelLines(label).map(line => line.length));
-  const half = widest * 3.4;
-  return Math.min(WIDTH - 8 - half, Math.max(8 + half, x));
-};
-
-const placed = computed(() => {
-  const bubbles = props.bubbles;
-  if (!bubbles.length) {
-    return [];
-  }
-
-  const latitudes = bubbles.map(bubble => bubble.latitude);
-  const longitudes = bubbles.map(bubble => bubble.longitude);
+const frame = computed(() => {
+  const latitudes = props.bubbles.map(bubble => bubble.latitude);
+  const longitudes = props.bubbles.map(bubble => bubble.longitude);
   let minLatitude = Math.min(...latitudes);
   let maxLatitude = Math.max(...latitudes);
   let minLongitude = Math.min(...longitudes);
   let maxLongitude = Math.max(...longitudes);
 
-  if (maxLatitude - minLatitude < 6) {
+  if (maxLatitude - minLatitude < 8) {
     const middle = (minLatitude + maxLatitude) / 2;
-    minLatitude = middle - 3;
-    maxLatitude = middle + 3;
+    minLatitude = middle - 4;
+    maxLatitude = middle + 4;
   }
 
-  if (maxLongitude - minLongitude < 6) {
+  if (maxLongitude - minLongitude < 8) {
     const middle = (minLongitude + maxLongitude) / 2;
-    minLongitude = middle - 3;
-    maxLongitude = middle + 3;
+    minLongitude = middle - 4;
+    maxLongitude = middle + 4;
   }
 
-  const largest = Math.max(...bubbles.map(bubble => bubble.count));
-  const plotWidth = WIDTH - PAD_X * 2;
-  const plotHeight = HEIGHT - PAD_TOP - PAD_BOTTOM;
-  return bubbles
+  const latitudePad = (maxLatitude - minLatitude) * 0.12;
+  const longitudePad = (maxLongitude - minLongitude) * 0.12;
+  return {
+    minLatitude: minLatitude - latitudePad,
+    maxLatitude: maxLatitude + latitudePad,
+    minLongitude: minLongitude - longitudePad,
+    maxLongitude: maxLongitude + longitudePad
+  };
+});
+
+const project = (longitude: number, latitude: number) => {
+  const bounds = frame.value;
+  const x = ((longitude - bounds.minLongitude) / (bounds.maxLongitude - bounds.minLongitude)) * WIDTH;
+  const y = ((bounds.maxLatitude - latitude) / (bounds.maxLatitude - bounds.minLatitude)) * HEIGHT;
+  return [x, y] as const;
+};
+
+const overlaps = (polygon: Polygon) => {
+  const bounds = frame.value;
+  let minLongitude = Infinity;
+  let maxLongitude = -Infinity;
+  let minLatitude = Infinity;
+  let maxLatitude = -Infinity;
+  for (const [longitude, latitude] of polygon[0] ?? []) {
+    minLongitude = Math.min(minLongitude, longitude);
+    maxLongitude = Math.max(maxLongitude, longitude);
+    minLatitude = Math.min(minLatitude, latitude);
+    maxLatitude = Math.max(maxLatitude, latitude);
+  }
+
+  return maxLongitude >= bounds.minLongitude
+    && minLongitude <= bounds.maxLongitude
+    && maxLatitude >= bounds.minLatitude
+    && minLatitude <= bounds.maxLatitude;
+};
+
+const toPath = (polygons: Polygon[]) => {
+  const parts: string[] = [];
+  for (const polygon of polygons) {
+    if (!overlaps(polygon)) {
+      continue;
+    }
+
+    for (const ring of polygon) {
+      const commands = ring.map(([longitude, latitude], index) => {
+        const [x, y] = project(longitude, latitude);
+        return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
+      });
+      parts.push(`${commands.join('')}Z`);
+    }
+  }
+
+  return parts.join('');
+};
+
+const worldPath = computed(() => toPath(outlines.world));
+const francePath = computed(() => toPath(outlines.france));
+
+const placed = computed(() => {
+  const largest = Math.max(...props.bubbles.map(bubble => bubble.count));
+  return [...props.bubbles]
     .map((bubble) => {
-      const x = PAD_X + ((bubble.longitude - minLongitude) / (maxLongitude - minLongitude)) * plotWidth;
-      const y = PAD_TOP + ((maxLatitude - bubble.latitude) / (maxLatitude - minLatitude)) * plotHeight;
-      const radius = 15 + 24 * Math.sqrt(bubble.count / largest);
-      return { ...bubble, x, y, radius, labelX: labelX(x, bubble.label), lines: labelLines(bubble.label) };
+      const [x, y] = project(bubble.longitude, bubble.latitude);
+      const radius = 11 + 18 * Math.sqrt(bubble.count / largest);
+      return { ...bubble, x, y, radius };
     })
     .sort((left, right) => right.radius - left.radius);
 });
@@ -87,6 +123,25 @@ const label = computed(() => {
     role="img"
     :aria-label="label"
   >
+    <rect
+      width="100%"
+      height="100%"
+      fill="#0b1220"
+    />
+    <path
+      :d="worldPath"
+      fill="#1a2744"
+      stroke="#3d5270"
+      stroke-width="0.7"
+      fill-rule="evenodd"
+    />
+    <path
+      :d="francePath"
+      fill="#1e3052"
+      stroke="#6d84a8"
+      stroke-width="0.8"
+      fill-rule="evenodd"
+    />
     <g
       v-for="bubble in placed"
       :key="bubble.label"
@@ -108,17 +163,6 @@ const label = computed(() => {
         font-weight="700"
       >
         {{ bubble.count }}
-      </text>
-      <text
-        v-for="(line, index) in bubble.lines"
-        :key="line"
-        :x="bubble.labelX"
-        :y="bubble.y + bubble.radius + 14 + index * 13"
-        text-anchor="middle"
-        fill="#9CA3AF"
-        font-size="11"
-      >
-        {{ line }}
       </text>
     </g>
   </svg>

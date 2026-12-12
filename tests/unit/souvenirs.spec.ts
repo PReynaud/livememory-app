@@ -25,6 +25,7 @@ describe('place gazetteer', () => {
     expect(resolvePlace('Londres')?.label).toBe('United Kingdom');
     expect(resolvePlace('Not A Real City XYZ')).toBeNull();
     expect(resolvePlace('Montréal')).toBeNull();
+    expect(resolvePlace('Compton Martin')).toBeNull();
     expect(resolvePlace('   ')).toBeNull();
   });
 });
@@ -75,7 +76,7 @@ describe('buildSouvenirPage', () => {
     expect(buildSouvenirPage(sparse, { range: 'year', today: TODAY }).detailed).toBe(true);
   });
 
-  it('picks the earliest busiest month and the open quiet stretch', () => {
+  it('counts every month in the year, and every month from first to last across all time', () => {
     const page = buildSouvenirPage([
       concert('a', 'One', '2026-05-01', 'Lyon'),
       concert('b', 'Two', '2026-05-20', 'Lyon'),
@@ -84,21 +85,24 @@ describe('buildSouvenirPage', () => {
       concert('e', 'Five', '2026-09-04', 'Nantes')
     ], { range: 'year', today: TODAY });
 
-    expect(page.busiestMonth).toBe('May 2026');
-    expect(page.quietStretch).toBe('3 Jun – 3 Sep');
-  });
+    expect(page.months).toHaveLength(12);
+    expect(page.months.find(month => month.key === '2026-05')).toMatchObject({ label: 'May', count: 2 });
+    expect(page.months.find(month => month.key === '2026-06')?.count).toBe(2);
+    expect(page.months.find(month => month.key === '2026-09')?.count).toBe(1);
+    expect(page.months.find(month => month.key === '2026-01')?.count).toBe(0);
+    expect(page).not.toHaveProperty('quietStretch');
+    expect(page).not.toHaveProperty('busiestMonth');
 
-  it('omits a quiet stretch when shows sit on consecutive days', () => {
-    const page = buildSouvenirPage([
-      concert('a', 'One', '2026-07-11', 'Lyon'),
-      concert('b', 'Two', '2026-07-12', 'Lyon'),
-      concert('c', 'Three', '2026-07-13', 'Lyon'),
-      concert('d', 'Four', '2026-07-14', 'Lyon'),
-      concert('e', 'Five', '2026-07-15', 'Lyon')
-    ], { range: 'year', today: TODAY });
-
-    expect(page.quietStretch).toBeNull();
-    expect(page.busiestMonth).toBe('July 2026');
+    const all = buildSouvenirPage([
+      concert('old', 'Old', '2025-11-02', 'Lyon'),
+      concert('new', 'New', '2026-02-02', 'Paris'),
+      concert('new-2', 'New', '2026-02-03', 'Paris'),
+      concert('new-3', 'New', '2026-02-04', 'Paris'),
+      concert('new-4', 'New', '2026-02-05', 'Paris')
+    ], { range: 'all', today: TODAY });
+    expect(all.months[0]).toMatchObject({ key: '2025-11', yearLabel: '2025', count: 1 });
+    expect(all.months.at(-1)).toMatchObject({ key: '2026-02', count: 4 });
+    expect(all.months.find(month => month.key === '2026-01')).toMatchObject({ yearLabel: '2026', count: 0 });
   });
 
   it('lists artists seen at least twice, capped, with the most frequent spelling', () => {
@@ -153,15 +157,22 @@ describe('Your souvenirs surfaces', () => {
     expect(page).toMatch(/v-if="souvenir\.detailed"/);
     expect(page).toMatch(/souvenir-map|AppSouvenirMap/);
     expect(page).toMatch(/No region for/);
-    expect(page).toMatch(/Busiest month/);
-    expect(page).toMatch(/Longest quiet stretch/);
+    expect(page).toMatch(/souvenir-busiest/);
+    expect(page).toMatch(/souvenir-month/);
     expect(page).toMatch(/loadSouvenirConcerts/);
-    expect(page).not.toMatch(/New to you|Cities you returned|month strip/i);
+    expect(page).not.toMatch(/Longest quiet stretch|souvenir-quiet|Busiest month/);
+    expect(page).not.toMatch(/New to you|Cities you returned/i);
+
+    const map = read('app/components/AppSouvenirMap.vue');
+    const mapTemplate = map.slice(map.indexOf('<template>'));
+    expect(map).toMatch(/map-land/);
+    expect(mapTemplate).not.toMatch(/\{\{\s*bubble\.label/);
+    expect(mapTemplate).not.toMatch(/\{\{\s*line/);
 
     expect(nav).toMatch(/Home/);
+    expect(nav).toMatch(/to: '\/souvenirs', label: 'Souvenirs'/);
     expect(nav).toMatch(/Concerts/);
     expect(nav).toMatch(/Profile/);
-    expect(nav).not.toMatch(/\/souvenirs/);
     expect(shell).toMatch(/home\|concerts\|profile\|souvenirs\|e/);
 
     expect(store).toMatch(/listSouvenirConcerts/);

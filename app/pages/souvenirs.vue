@@ -36,6 +36,16 @@ const souvenir = computed(() => buildSouvenirPage(souvenirInputs.value, {
 const failed = computed(() => error.value || souvenirError.value);
 const showSkeleton = computed(() => souvenirLoading.value && souvenirInputs.value.length === 0 && !failed.value);
 
+const monthPeak = computed(() => Math.max(1, ...souvenir.value.months.map(month => month.count)));
+
+const monthHeight = (count: number) => {
+  if (count <= 0) {
+    return '0%';
+  }
+
+  return `${Math.max(12, Math.round((count / monthPeak.value) * 100))}%`;
+};
+
 const unresolvedLine = computed(() => {
   const names = souvenir.value.unresolved;
   if (names.length === 0) {
@@ -213,20 +223,31 @@ if (import.meta.server) {
           </p>
         </section>
 
-        <p
-          v-if="souvenir.busiestMonth"
+        <section
+          v-if="souvenir.months.length"
           data-testid="souvenir-busiest"
-          class="text-sm text-muted"
+          class="lm-card p-4"
+          aria-label="Concerts by month"
         >
-          Busiest month: {{ souvenir.busiestMonth }}.
-        </p>
-        <p
-          v-if="souvenir.quietStretch"
-          data-testid="souvenir-quiet"
-          class="text-sm text-muted"
-        >
-          Longest quiet stretch: {{ souvenir.quietStretch }}.
-        </p>
+          <div class="flex items-end gap-1 overflow-x-auto">
+            <div
+              v-for="month in souvenir.months"
+              :key="month.key"
+              class="flex min-w-7 flex-1 flex-col items-center"
+              data-testid="souvenir-month"
+              :data-count="month.count"
+            >
+              <span class="h-3 text-[9px] leading-none text-muted">{{ month.yearLabel }}</span>
+              <div class="flex h-16 w-full items-end border-b border-[var(--border)]">
+                <div
+                  class="w-full rounded-t-sm bg-[#FF4D8A]"
+                  :style="{ height: monthHeight(month.count) }"
+                />
+              </div>
+              <span class="mt-1 text-[10px] leading-none text-muted">{{ month.label }}</span>
+            </div>
+          </div>
+        </section>
       </template>
     </template>
   </UContainer>

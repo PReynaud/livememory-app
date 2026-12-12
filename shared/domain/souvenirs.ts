@@ -27,6 +27,13 @@ export type SouvenirBubble = {
   longitude: number;
 };
 
+export type SouvenirMonth = {
+  key: string;
+  label: string;
+  yearLabel: string | null;
+  count: number;
+};
+
 export type SouvenirPage = {
   shows: number;
   artists: number;
@@ -35,8 +42,7 @@ export type SouvenirPage = {
   returningMore: number;
   bubbles: SouvenirBubble[];
   unresolved: string[];
-  busiestMonth: string | null;
-  quietStretch: string | null;
+  months: SouvenirMonth[];
   detailed: boolean;
 };
 
@@ -68,79 +74,61 @@ const preferredSpelling = (spellings: Map<string, number>) => {
   return best;
 };
 
-const monthLabel = (monthKey: string) => {
-  const [yearText, monthText] = monthKey.split('-');
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const monthKey = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
+
+const nextMonth = (key: string) => {
+  const [yearText, monthText] = key.split('-');
   const year = Number(yearText);
   const month = Number(monthText);
-  const formatted = new Intl.DateTimeFormat('en-US', {
-    month: 'long',
-    timeZone: 'UTC'
-  }).format(new Date(Date.UTC(year, month - 1, 1)));
-  return `${formatted} ${year}`;
+  return month === 12 ? monthKey(year + 1, 1) : monthKey(year, month + 1);
 };
 
-const busiestMonth = (concerts: SouvenirConcertInput[]) => {
+const monthBars = (
+  concerts: SouvenirConcertInput[],
+  range: SouvenirRange,
+  today: string
+): SouvenirMonth[] => {
   const counts = new Map<string, number>();
   for (const concert of concerts) {
     const key = concert.date.slice(0, 7);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
 
-  let bestKey = '';
-  let bestCount = -1;
-  for (const [key, count] of counts) {
-    if (count > bestCount || (count === bestCount && key < bestKey)) {
-      bestKey = key;
-      bestCount = count;
-    }
+  const bar = (key: string, yearLabel: string | null): SouvenirMonth => {
+    const monthIndex = Number(key.slice(5, 7)) - 1;
+    return {
+      key,
+      label: SHORT_MONTHS[monthIndex] ?? key,
+      yearLabel,
+      count: counts.get(key) ?? 0
+    };
+  };
+
+  if (range === 'year') {
+    const year = Number(today.slice(0, 4));
+    return Array.from({ length: 12 }, (_, index) => bar(monthKey(year, index + 1), null));
   }
 
-  return bestKey ? monthLabel(bestKey) : null;
-};
-
-const utcDay = (iso: string) => {
-  const [year, month, day] = iso.split('-').map(Number);
-  return Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1);
-};
-
-const shiftDay = (iso: string, days: number) => {
-  return new Date(utcDay(iso) + days * 86400000).toISOString().slice(0, 10);
-};
-
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-const quietDayLabel = (iso: string, withYear: boolean) => {
-  const [yearText, monthText, dayText] = iso.split('-');
-  const day = Number(dayText);
-  const month = SHORT_MONTHS[Number(monthText) - 1] ?? monthText;
-  return withYear ? `${day} ${month} ${yearText}` : `${day} ${month}`;
-};
-
-const quietStretch = (concerts: SouvenirConcertInput[]) => {
-  const dates = [...new Set(concerts.map(concert => concert.date))].sort();
-  let best: { start: string; end: string; days: number; anchor: string } | null = null;
-
-  for (let index = 1; index < dates.length; index += 1) {
-    const earlier = dates[index - 1] ?? '';
-    const later = dates[index] ?? '';
-    const start = shiftDay(earlier, 1);
-    const end = shiftDay(later, -1);
-    if (start > end) {
-      continue;
-    }
-
-    const days = Math.round((utcDay(end) - utcDay(start)) / 86400000) + 1;
-    if (!best || days > best.days || (days === best.days && earlier < best.anchor)) {
-      best = { start, end, days, anchor: earlier };
-    }
+  const keys = [...counts.keys()].sort();
+  const start = keys[0];
+  const end = keys[keys.length - 1];
+  if (!start || !end) {
+    return [];
   }
 
-  if (!best) {
-    return null;
+  const months: SouvenirMonth[] = [];
+  let key = start;
+  let seenYear = '';
+  while (key <= end && months.length < 240) {
+    const year = key.slice(0, 4);
+    months.push(bar(key, year === seenYear ? null : year));
+    seenYear = year;
+    key = nextMonth(key);
   }
 
-  const withYear = best.start.slice(0, 4) !== best.end.slice(0, 4);
-  return `${quietDayLabel(best.start, withYear)} – ${quietDayLabel(best.end, withYear)}`;
+  return months;
 };
 
 export const buildSouvenirPage = (
@@ -214,8 +202,7 @@ export const buildSouvenirPage = (
     returningMore: Math.max(0, returning.length - SOUVENIR_RETURNING_LIMIT),
     bubbles: [...bubbles.values()].sort((left, right) => right.count - left.count || left.label.localeCompare(right.label)),
     unresolved,
-    busiestMonth: busiestMonth(attended),
-    quietStretch: quietStretch(attended),
+    months: monthBars(attended, options.range, today),
     detailed: attended.length >= SOUVENIR_DETAIL_MINIMUM
   };
 };

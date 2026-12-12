@@ -361,6 +361,8 @@ describe('Home featured and stats surfaces', () => {
     expect(home).not.toMatch(/<svg/);
     const stats = home.slice(home.indexOf('home-stats'));
     expect(stats).toMatch(/to="\/souvenirs"/);
+    expect(stats).toMatch(/lm-card-interactive/);
+    expect(stats).toMatch(/i-lucide-chevron-right/);
     expect(stats).not.toMatch(/@click/);
     expect(stats).not.toMatch(/#FF4D8A|text-primary|text-going/);
     expect(stats).toMatch(/Attended/);
