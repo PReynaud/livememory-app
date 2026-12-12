@@ -844,7 +844,7 @@ describe('events store and pages use domain helpers only', () => {
     expect(eventPage).toMatch(/loadFailed|eventsStore\.error|error\.value/);
     expect(eventPage).toMatch(/Edit event/);
 
-    expect(readFileSync(resolve(process.cwd(), 'app/app.vue'), 'utf8')).toMatch(/home\|concerts\|profile\|e/);
+    expect(readFileSync(resolve(process.cwd(), 'app/app.vue'), 'utf8')).toMatch(/home\|concerts\|profile\|souvenirs\|e/);
     expect(readFileSync(resolve(process.cwd(), 'app/app.vue'), 'utf8')).toMatch(/AppEditEventSheet/);
     expect(readFileSync(resolve(process.cwd(), 'app/components/AppEditEventSheet.vue'), 'utf8')).toMatch(/updateOwnedEvent/);
     expect(readFileSync(resolve(process.cwd(), 'app/components/AppEditEventSheet.vue'), 'utf8')).toMatch(/deleteOwnedEvent/);
