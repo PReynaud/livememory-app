@@ -15,9 +15,16 @@ export type SouvenirConcertInput = {
   status: 'going' | 'attended' | 'missed' | null;
 };
 
+export type SouvenirSighting = {
+  date: string;
+  place: string;
+};
+
 export type SouvenirReturning = {
+  key: string;
   name: string;
   count: number;
+  sightings: SouvenirSighting[];
 };
 
 export type SouvenirBubble = {
@@ -27,10 +34,9 @@ export type SouvenirBubble = {
   longitude: number;
 };
 
-export type SouvenirMonth = {
+export type SouvenirBar = {
   key: string;
   label: string;
-  yearLabel: string | null;
   count: number;
 };
 
@@ -39,11 +45,15 @@ export type SouvenirPage = {
   artists: number;
   cities: number;
   returning: SouvenirReturning[];
-  returningMore: number;
   bubbles: SouvenirBubble[];
   unresolved: string[];
-  months: SouvenirMonth[];
+  bars: SouvenirBar[];
   detailed: boolean;
+};
+
+export const parseSouvenirRange = (value: unknown): SouvenirRange | null => {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw === 'year' || raw === 'all' ? raw : null;
 };
 
 const attendedInRange = (
@@ -78,57 +88,49 @@ const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 
 const monthKey = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
 
-const nextMonth = (key: string) => {
-  const [yearText, monthText] = key.split('-');
-  const year = Number(yearText);
-  const month = Number(monthText);
-  return month === 12 ? monthKey(year + 1, 1) : monthKey(year, month + 1);
-};
-
-const monthBars = (
+const chartBars = (
   concerts: SouvenirConcertInput[],
   range: SouvenirRange,
   today: string
-): SouvenirMonth[] => {
+): SouvenirBar[] => {
+  if (range === 'year') {
+    const counts = new Map<string, number>();
+    for (const concert of concerts) {
+      const key = concert.date.slice(0, 7);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    const year = Number(today.slice(0, 4));
+    return Array.from({ length: 12 }, (_, index) => {
+      const key = monthKey(year, index + 1);
+      return {
+        key,
+        label: SHORT_MONTHS[index] ?? key,
+        count: counts.get(key) ?? 0
+      };
+    });
+  }
+
   const counts = new Map<string, number>();
   for (const concert of concerts) {
-    const key = concert.date.slice(0, 7);
+    const key = concert.date.slice(0, 4);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
 
-  const bar = (key: string, yearLabel: string | null): SouvenirMonth => {
-    const monthIndex = Number(key.slice(5, 7)) - 1;
-    return {
-      key,
-      label: SHORT_MONTHS[monthIndex] ?? key,
-      yearLabel,
-      count: counts.get(key) ?? 0
-    };
-  };
-
-  if (range === 'year') {
-    const year = Number(today.slice(0, 4));
-    return Array.from({ length: 12 }, (_, index) => bar(monthKey(year, index + 1), null));
-  }
-
-  const keys = [...counts.keys()].sort();
-  const start = keys[0];
-  const end = keys[keys.length - 1];
+  const years = [...counts.keys()].sort();
+  const start = Number(years[0]);
+  const end = Number(years[years.length - 1]);
   if (!start || !end) {
     return [];
   }
 
-  const months: SouvenirMonth[] = [];
-  let key = start;
-  let seenYear = '';
-  while (key <= end && months.length < 240) {
-    const year = key.slice(0, 4);
-    months.push(bar(key, year === seenYear ? null : year));
-    seenYear = year;
-    key = nextMonth(key);
+  const bars: SouvenirBar[] = [];
+  for (let year = start; year <= end && bars.length < 80; year += 1) {
+    const key = String(year);
+    bars.push({ key, label: key, count: counts.get(key) ?? 0 });
   }
 
-  return months;
+  return bars;
 };
 
 export const buildSouvenirPage = (
@@ -139,6 +141,7 @@ export const buildSouvenirPage = (
   const attended = attendedInRange(concerts, options.range, today);
   const artistSpellings = new Map<string, Map<string, number>>();
   const artistCounts = new Map<string, number>();
+  const artistSightings = new Map<string, SouvenirSighting[]>();
   const citySpellings = new Map<string, Map<string, number>>();
   const bubbles = new Map<string, SouvenirBubble>();
 
@@ -150,6 +153,12 @@ export const buildSouvenirPage = (
       spellings.set(spelling, (spellings.get(spelling) ?? 0) + 1);
       artistSpellings.set(artistKey, spellings);
       artistCounts.set(artistKey, (artistCounts.get(artistKey) ?? 0) + 1);
+      const seen = artistSightings.get(artistKey) ?? [];
+      seen.push({
+        date: concert.date,
+        place: concert.place.trim().replace(/\s+/g, ' ')
+      });
+      artistSightings.set(artistKey, seen);
     }
 
     const cityKey = placeNameKey(concert.place);
@@ -184,8 +193,12 @@ export const buildSouvenirPage = (
   const returning = [...artistCounts.entries()]
     .filter(([, count]) => count >= 2)
     .map(([key, count]) => ({
+      key,
       name: preferredSpelling(artistSpellings.get(key) ?? new Map()),
-      count
+      count,
+      sightings: [...(artistSightings.get(key) ?? [])].sort((left, right) => {
+        return left.date.localeCompare(right.date) || left.place.localeCompare(right.place);
+      })
     }))
     .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name));
 
@@ -198,11 +211,10 @@ export const buildSouvenirPage = (
     shows: attended.length,
     artists: artistCounts.size,
     cities: citySpellings.size,
-    returning: returning.slice(0, SOUVENIR_RETURNING_LIMIT),
-    returningMore: Math.max(0, returning.length - SOUVENIR_RETURNING_LIMIT),
+    returning,
     bubbles: [...bubbles.values()].sort((left, right) => right.count - left.count || left.label.localeCompare(right.label)),
     unresolved,
-    months: monthBars(attended, options.range, today),
+    bars: chartBars(attended, options.range, today),
     detailed: attended.length >= SOUVENIR_DETAIL_MINIMUM
   };
 };
