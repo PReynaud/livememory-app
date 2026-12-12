@@ -16,6 +16,10 @@ _Avoid_: set, performance, log entry
 The **Concerts** on an **Event**.
 _Avoid_: lineup, schedule, setlist
 
+**Attendance**:
+Whether the signed-in person is going to a **Concert**, went, or missed it.
+_Avoid_: RSVP, check-in
+
 **Place**:
 The city of an **Event** or **Concert**.
 _Avoid_: venue, location
