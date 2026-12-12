@@ -25,6 +25,15 @@ import {
   type EventsClient
 } from './events';
 import { fail, ok, type DomainError, type DomainResult } from './result';
+import {
+  concludeUniqueRace,
+  concertIdentityUnchanged,
+  decideConcertIdentity,
+  normalizeConcertClock,
+  sameIdentityArtist,
+  type ConcertIdentityConfirm,
+  type ConcertIdentityDecision
+} from './concert-identity';
 
 export { dateOutsideEventMessage, formatEventDateRange };
 
@@ -68,7 +77,7 @@ export const CONCERT_IDENTITY = {
 
 export type ConcertCreateOutcome = (typeof CONCERT_IDENTITY)[keyof typeof CONCERT_IDENTITY];
 
-export type ConcertIdentityConfirm = 'attach' | 'create';
+export type { ConcertIdentityConfirm };
 
 export type ConcertRecord = {
   id: string;
@@ -209,11 +218,6 @@ export const transparentSingleNightName = (
   }
 
   return `Concerts on ${formatCivilDate(date)} at ${place}`;
-};
-
-const clockTime = (value: string | null | undefined): string | null => {
-  const time = trim(value);
-  return time || null;
 };
 
 const compareConcerts = (left: ConcertRecord, right: ConcertRecord) => {
@@ -521,23 +525,6 @@ const isUniqueViolation = (error: QueryError): boolean => {
   return error.code === '23505' || /duplicate key|unique constraint/i.test(constraintText(error));
 };
 
-const normalizeClock = (value: string | null | undefined): string | null => {
-  const time = clockTime(value);
-  return time ? time.slice(0, 5) : null;
-};
-
-const sameArtist = (left: string, right: string) => {
-  return trim(left).toLowerCase() === trim(right).toLowerCase();
-};
-
-const samePlace = (left: string, right: string) => {
-  return trim(left) === trim(right);
-};
-
-const sameStageName = (left: string | null | undefined, right: string | null | undefined) => {
-  return trim(left).toLowerCase() === trim(right).toLowerCase();
-};
-
 /** Keep `stage_id` only when both stage fields are omitted. A submitted `stageName` (including null) wins. */
 const inheritStageId = (
   input: { stageId?: string | null; stageName?: string | null },
@@ -571,19 +558,30 @@ const draftStageLabel = (
   return stages.find(stage => stage.id === stageId)?.name ?? null;
 };
 
-const concludeTimedMatch = (
-  existing: ConcertRecord,
-  targetPlace: string
-): CreateConcertResult => {
-  if (samePlace(existing.place, targetPlace)) {
-    return okCreate(existing, CONCERT_IDENTITY.attached);
+const createResultFromIdentity = (
+  decision: ConcertIdentityDecision<ConcertRecord>
+): CreateConcertResult | null => {
+  if (decision.kind === 'attached') {
+    return okCreate(decision.concert, CONCERT_IDENTITY.attached);
   }
 
-  return failCreate(
-    CONCERT_RULE.impossiblePlace,
-    CONCERT_RULE_MESSAGE.impossiblePlace,
-    CONCERT_IDENTITY.impossiblePlace
-  );
+  if (decision.kind === 'impossible_place') {
+    return failCreate(
+      CONCERT_RULE.impossiblePlace,
+      CONCERT_RULE_MESSAGE.impossiblePlace,
+      CONCERT_IDENTITY.impossiblePlace
+    );
+  }
+
+  if (decision.kind === 'needs_choice') {
+    return {
+      data: decision.concert,
+      error: null,
+      outcome: CONCERT_IDENTITY.needsChoice
+    };
+  }
+
+  return null;
 };
 
 const listIdentityCandidates = async (
@@ -603,90 +601,7 @@ const listIdentityCandidates = async (
     };
   }
 
-  return ok((data ?? []).filter(concert => sameArtist(concert.artist, artist)));
-};
-
-const timedMatch = (
-  candidates: ConcertRecord[],
-  draftTime: string | null,
-  draftStageName: string | null
-): ConcertRecord | null => {
-  if (!draftTime) {
-    return null;
-  }
-
-  return (
-    candidates.find((concert) => {
-      const existingTime = normalizeClock(concert.time);
-      return existingTime !== null
-        && existingTime === draftTime
-        && sameStageName(concert.stage_name, draftStageName);
-    }) ?? null
-  );
-};
-
-const untimedOverlap = (
-  candidates: ConcertRecord[],
-  draftTime: string | null,
-  draftStageName: string | null
-): ConcertRecord[] => {
-  return candidates.filter((concert) => {
-    const existingTime = normalizeClock(concert.time);
-    const timeOverlaps = draftTime === null || existingTime === null;
-    return timeOverlaps && sameStageName(concert.stage_name, draftStageName);
-  });
-};
-
-const pickAttachTarget = (
-  overlap: ConcertRecord[],
-  draftTime: string | null
-): ConcertRecord | null => {
-  if (overlap.length === 0) {
-    return null;
-  }
-
-  if (draftTime) {
-    return overlap.find(concert => normalizeClock(concert.time) === null) ?? overlap[0] ?? null;
-  }
-
-  return overlap[0] ?? null;
-};
-
-type IdentityDecision
-  = { kind: 'return'; result: CreateConcertResult }
-    | { kind: 'attach'; target: ConcertRecord }
-    | { kind: 'proceed' };
-
-const decideIdentity = (
-  candidates: ConcertRecord[],
-  draftTime: string | null,
-  targetPlace: string,
-  draftStageName: string | null,
-  confirm?: ConcertIdentityConfirm
-): IdentityDecision => {
-  const exactTimed = timedMatch(candidates, draftTime, draftStageName);
-  if (exactTimed) {
-    return { kind: 'return', result: concludeTimedMatch(exactTimed, targetPlace) };
-  }
-
-  const overlap = untimedOverlap(candidates, draftTime, draftStageName);
-  if (overlap.length > 0 && confirm !== 'create') {
-    const existing = pickAttachTarget(overlap, draftTime);
-    if (existing && confirm === 'attach') {
-      return { kind: 'attach', target: existing };
-    }
-
-    return {
-      kind: 'return',
-      result: {
-        data: existing ?? null,
-        error: null,
-        outcome: CONCERT_IDENTITY.needsChoice
-      }
-    };
-  }
-
-  return { kind: 'proceed' };
+  return ok((data ?? []).filter(concert => sameIdentityArtist(concert.artist, artist)));
 };
 
 const writeAttachTime = async (
@@ -695,7 +610,7 @@ const writeAttachTime = async (
   draftTime: string | null,
   targetPlace: string
 ): Promise<CreateConcertResult> => {
-  if (!draftTime || normalizeClock(existing.time) !== null) {
+  if (!draftTime || normalizeConcertClock(existing.time) !== null) {
     return okCreate(existing, CONCERT_IDENTITY.attached);
   }
 
@@ -721,12 +636,12 @@ const writeAttachTime = async (
       };
     }
 
-    const raced = timedMatch(retry.data ?? [], draftTime, existing.stage_name ?? null);
-    if (raced) {
-      return concludeTimedMatch(raced, targetPlace);
-    }
-
-    return failCreate(
+    return createResultFromIdentity(concludeUniqueRace({
+      candidates: retry.data ?? [],
+      draftTime,
+      draftStageName: existing.stage_name ?? null,
+      targetPlace
+    })) ?? failCreate(
       CONCERT_RULE.impossiblePlace,
       CONCERT_RULE_MESSAGE.impossiblePlace,
       CONCERT_IDENTITY.impossiblePlace
@@ -928,7 +843,7 @@ export const createConcert = async (
     };
   }
 
-  const draftTime = normalizeClock(request.time);
+  const draftTime = normalizeConcertClock(request.time);
   const target = await resolveTarget(client, request);
   if (target.error || !target.data) {
     return {
@@ -982,19 +897,20 @@ export const createConcert = async (
   }
 
   const candidates = candidatesResult.data ?? [];
-  const decision = decideIdentity(
+  const decision = decideConcertIdentity({
     candidates,
     draftTime,
-    target.data.place,
+    targetPlace: target.data.place,
     draftStageName,
-    request.confirm
-  );
-  if (decision.kind === 'return') {
-    return decision.result;
+    confirm: request.confirm
+  });
+  if (decision.kind === 'attach') {
+    return writeAttachTime(client, decision.concert, draftTime, target.data.place);
   }
 
-  if (decision.kind === 'attach') {
-    return writeAttachTime(client, decision.target, draftTime, target.data.place);
+  const decided = createResultFromIdentity(decision);
+  if (decided) {
+    return decided;
   }
 
   let event = target.data.event;
@@ -1088,12 +1004,12 @@ export const createConcert = async (
         };
       }
 
-      const raced = timedMatch(retry.data ?? [], draftTime, draftStageName);
-      if (raced) {
-        return concludeTimedMatch(raced, event.place);
-      }
-
-      return failCreate(
+      return createResultFromIdentity(concludeUniqueRace({
+        candidates: retry.data ?? [],
+        draftTime,
+        draftStageName,
+        targetPlace: event.place
+      })) ?? failCreate(
         CONCERT_RULE.impossiblePlace,
         CONCERT_RULE_MESSAGE.impossiblePlace,
         CONCERT_IDENTITY.impossiblePlace
@@ -1228,7 +1144,7 @@ export const updateConcert = async (
     return { data: null, error: stagesResult.error, outcome: null };
   }
 
-  const draftTime = normalizeClock(input.time);
+  const draftTime = normalizeConcertClock(input.time);
   const placement = resolvePlaceAndStage(eventResult.data, stagesResult.data ?? [], {
     place: input.place,
     stageId: inheritStageId(input, current.stage_id),
@@ -1239,11 +1155,12 @@ export const updateConcert = async (
   }
 
   const nextStageName = placement.data.stageName;
-  const identityUnchanged
-    = sameArtist(current.artist, artist)
-      && current.date === date
-      && normalizeClock(current.time) === draftTime
-      && sameStageName(current.stage_name, nextStageName);
+  const identityUnchanged = concertIdentityUnchanged(current, {
+    artist,
+    date,
+    time: draftTime,
+    stageName: nextStageName
+  });
 
   if (!identityUnchanged) {
     const candidatesResult = await listIdentityCandidates(
@@ -1263,19 +1180,20 @@ export const updateConcert = async (
     const candidates = (candidatesResult.data ?? []).filter(
       concert => concert.id !== current.id
     );
-    const decision = decideIdentity(
+    const decision = decideConcertIdentity({
       candidates,
       draftTime,
-      eventResult.data.place,
-      nextStageName,
-      input.confirm
-    );
-    if (decision.kind === 'return') {
-      return decision.result;
+      targetPlace: eventResult.data.place,
+      draftStageName: nextStageName,
+      confirm: input.confirm
+    });
+    if (decision.kind === 'attach') {
+      return writeAttachTime(client, decision.concert, draftTime, eventResult.data.place);
     }
 
-    if (decision.kind === 'attach') {
-      return writeAttachTime(client, decision.target, draftTime, eventResult.data.place);
+    const decided = createResultFromIdentity(decision);
+    if (decided) {
+      return decided;
     }
   }
 
@@ -1324,16 +1242,12 @@ export const updateConcert = async (
         };
       }
 
-      const raced = timedMatch(
-        (retry.data ?? []).filter(concert => concert.id !== current.id),
+      return createResultFromIdentity(concludeUniqueRace({
+        candidates: (retry.data ?? []).filter(concert => concert.id !== current.id),
         draftTime,
-        nextStageName
-      );
-      if (raced) {
-        return concludeTimedMatch(raced, eventResult.data.place);
-      }
-
-      return failCreate(
+        draftStageName: nextStageName,
+        targetPlace: eventResult.data.place
+      })) ?? failCreate(
         CONCERT_RULE.impossiblePlace,
         CONCERT_RULE_MESSAGE.impossiblePlace,
         CONCERT_IDENTITY.impossiblePlace

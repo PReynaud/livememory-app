@@ -93,6 +93,20 @@ Each entry has a date, the decision, the context, the rationale, the consequence
 
 Skip dependency bumps, formatting, and chores that do not change behavior or a decision. If Notion is unreachable, say so in the PR or the chat summary. Do not invent a log entry.
 
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as GitHub issues in this repo. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical roles, each label string equal to its name (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
 ## Known pitfalls
 
 - Import `defineAppConfig` from `#imports` in `app/app.config.ts`. Auto-imports are off; omitting it fails `pnpm build:vercel` prerender with `defineAppConfig is not defined` while lint and unit tests still pass.
