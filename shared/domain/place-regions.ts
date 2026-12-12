@@ -18,6 +18,12 @@ type Gazetteer = {
 const places = gazetteer as unknown as Gazetteer;
 const ambiguousCommunes = new Set(places.ambiguous);
 
+// ArcTanGent is at Fernhill Farm, Compton Martin, Somerset, United Kingdom.
+// The village is not in the city gazetteer, so it joins the country bubble.
+const knownCountries: Record<string, string> = {
+  'compton martin': 'United Kingdom'
+};
+
 export type PlaceFix = {
   label: string;
   latitude: number;
@@ -45,6 +51,11 @@ export const resolvePlace = (place: string): PlaceFix | null => {
 
   if (ambiguousCommunes.has(key)) {
     return null;
+  }
+
+  const knownCountry = knownCountries[key];
+  if (knownCountry) {
+    return pointFor(knownCountry, places.countries);
   }
 
   const region = places.communes[key];

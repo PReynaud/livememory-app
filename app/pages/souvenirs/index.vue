@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { definePageMeta, useHead } from '#imports';
+import { definePageMeta, useHead, useRoute } from '#imports';
 import { storeToRefs } from 'pinia';
 import { useEventsStore } from '@/stores/events';
 import { civilDateInTimeZone, PARIS_TIME_ZONE } from '#shared/domain/dates';
-import { buildSouvenirPage, type SouvenirRange } from '#shared/domain/souvenirs';
+import {
+  SOUVENIR_RETURNING_LIMIT,
+  buildSouvenirPage,
+  parseSouvenirRange,
+  type SouvenirRange
+} from '#shared/domain/souvenirs';
 
 definePageMeta({
   middleware: 'auth'
@@ -15,9 +20,10 @@ useHead({
 });
 
 const eventsStore = useEventsStore();
+const route = useRoute();
 const { souvenirInputs, souvenirLoading, souvenirError, error } = storeToRefs(eventsStore);
 const today = civilDateInTimeZone(new Date(), PARIS_TIME_ZONE);
-const rangeChoice = ref<SouvenirRange | null>(null);
+const rangeChoice = ref<SouvenirRange | null>(parseSouvenirRange(route.query.range));
 
 const range = computed<SouvenirRange>(() => {
   if (rangeChoice.value) {
@@ -35,16 +41,8 @@ const souvenir = computed(() => buildSouvenirPage(souvenirInputs.value, {
 
 const failed = computed(() => error.value || souvenirError.value);
 const showSkeleton = computed(() => souvenirLoading.value && souvenirInputs.value.length === 0 && !failed.value);
-
-const monthPeak = computed(() => Math.max(1, ...souvenir.value.months.map(month => month.count)));
-
-const monthHeight = (count: number) => {
-  if (count <= 0) {
-    return '0%';
-  }
-
-  return `${Math.max(12, Math.round((count / monthPeak.value) * 100))}%`;
-};
+const returningPreview = computed(() => souvenir.value.returning.slice(0, SOUVENIR_RETURNING_LIMIT));
+const chartTitle = computed(() => range.value === 'year' ? 'Concerts by month' : 'Concerts by year');
 
 const unresolvedLine = computed(() => {
   const names = souvenir.value.unresolved;
@@ -189,27 +187,37 @@ if (import.meta.server) {
           </h2>
           <ul class="space-y-2">
             <li
-              v-for="artist in souvenir.returning"
-              :key="artist.name"
+              v-for="artist in returningPreview"
+              :key="artist.key"
               class="flex items-baseline justify-between gap-3"
+              :data-artist="artist.key"
             >
               <span>{{ artist.name }}</span>
               <span class="tabular-nums text-muted">{{ artist.count }}</span>
             </li>
           </ul>
-          <p
-            v-if="souvenir.returningMore"
-            class="text-sm text-muted"
+          <NuxtLink
+            v-if="souvenir.returning.length > SOUVENIR_RETURNING_LIMIT"
+            :to="{ path: '/souvenirs/returning', query: { range } }"
+            data-testid="souvenir-returning-more"
+            class="inline-flex text-sm font-medium text-[var(--focus)]"
           >
-            and {{ souvenir.returningMore }} more
-          </p>
+            See more
+          </NuxtLink>
         </section>
 
         <section
           v-if="souvenir.bubbles.length || unresolvedLine"
           class="lm-card space-y-3 p-4"
           data-testid="souvenir-places"
+          aria-labelledby="souvenir-places-heading"
         >
+          <h2
+            id="souvenir-places-heading"
+            class="text-xs font-semibold uppercase tracking-[0.08em] text-muted"
+          >
+            Where you went
+          </h2>
           <AppSouvenirMap
             v-if="souvenir.bubbles.length"
             :bubbles="souvenir.bubbles"
@@ -224,29 +232,18 @@ if (import.meta.server) {
         </section>
 
         <section
-          v-if="souvenir.months.length"
+          v-if="souvenir.bars.length"
           data-testid="souvenir-busiest"
-          class="lm-card p-4"
-          aria-label="Concerts by month"
+          class="lm-card space-y-3 p-4"
+          aria-labelledby="souvenir-busiest-heading"
         >
-          <div class="flex items-end gap-1 overflow-x-auto">
-            <div
-              v-for="month in souvenir.months"
-              :key="month.key"
-              class="flex min-w-7 flex-1 flex-col items-center"
-              data-testid="souvenir-month"
-              :data-count="month.count"
-            >
-              <span class="h-3 text-[9px] leading-none text-muted">{{ month.yearLabel }}</span>
-              <div class="flex h-16 w-full items-end border-b border-[var(--border)]">
-                <div
-                  class="w-full rounded-t-sm bg-[#FF4D8A]"
-                  :style="{ height: monthHeight(month.count) }"
-                />
-              </div>
-              <span class="mt-1 text-[10px] leading-none text-muted">{{ month.label }}</span>
-            </div>
-          </div>
+          <h2
+            id="souvenir-busiest-heading"
+            class="text-xs font-semibold uppercase tracking-[0.08em] text-muted"
+          >
+            {{ chartTitle }}
+          </h2>
+          <AppSouvenirChart :bars="souvenir.bars" />
         </section>
       </template>
     </template>
