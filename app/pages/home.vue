@@ -129,10 +129,11 @@ if (import.meta.server) {
         />
       </section>
 
-      <section
+      <NuxtLink
         data-testid="home-stats"
+        to="/souvenirs"
         aria-labelledby="home-souvenirs-heading"
-        class="lm-card p-4"
+        class="lm-card block p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
       >
         <h2
           id="home-souvenirs-heading"
@@ -175,7 +176,7 @@ if (import.meta.server) {
             </p>
           </div>
         </div>
-      </section>
+      </NuxtLink>
     </template>
   </UContainer>
 </template>

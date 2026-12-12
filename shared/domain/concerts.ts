@@ -1621,3 +1621,36 @@ export const listConcertEventIds = async (
     time: (row.time ?? '').trim() || null
   })));
 };
+
+export type SouvenirConcertRow = {
+  id: string;
+  artist: string;
+  date: string;
+  place: string;
+};
+
+export const listSouvenirConcerts = async (
+  client: ConcertsClient
+): Promise<DomainResult<SouvenirConcertRow[]>> => {
+  const { data, error } = await client
+    .from('concerts')
+    .select('id, artist, date, place')
+    .order('date', { ascending: true });
+
+  if (error) {
+    return {
+      data: null,
+      error: {
+        ruleId: 'list_failed',
+        message: error.message
+      }
+    };
+  }
+
+  return ok((data ?? []).map(row => ({
+    id: row.id,
+    artist: row.artist,
+    date: row.date,
+    place: row.place
+  })));
+};
