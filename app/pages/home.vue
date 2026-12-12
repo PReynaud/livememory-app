@@ -133,14 +133,21 @@ if (import.meta.server) {
         data-testid="home-stats"
         to="/souvenirs"
         aria-labelledby="home-souvenirs-heading"
-        class="lm-card block p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+        class="lm-card lm-card-interactive block p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
       >
-        <h2
-          id="home-souvenirs-heading"
-          class="mb-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted"
-        >
-          Your souvenirs
-        </h2>
+        <div class="mb-3.5 flex items-center justify-between gap-3">
+          <h2
+            id="home-souvenirs-heading"
+            class="text-xs font-semibold uppercase tracking-[0.08em] text-muted"
+          >
+            Your souvenirs
+          </h2>
+          <UIcon
+            name="i-lucide-chevron-right"
+            class="size-4 shrink-0 text-[var(--fg)]"
+            aria-hidden="true"
+          />
+        </div>
         <div class="flex">
           <div
             class="min-w-0 flex-1 px-3 text-center first:pl-0"

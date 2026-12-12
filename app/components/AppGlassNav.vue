@@ -12,6 +12,7 @@ const { isReady: isAssistantReady, open: assistantOpen } = storeToRefs(agentChat
 
 const links = [
   { to: '/home', label: 'Home', icon: 'i-lucide-house' },
+  { to: '/souvenirs', label: 'Souvenirs', icon: 'i-lucide-map' },
   { to: '/concerts', label: 'Concerts', icon: 'i-lucide-list' }
 ] as const;
 
@@ -43,7 +44,7 @@ const pillClass = (active: boolean) => active
       :key="link.to"
       :to="link.to"
       :aria-current="isActive(link.to) ? 'page' : undefined"
-      class="flex min-h-11 min-w-16 flex-col items-center justify-center gap-0.5 text-[11px] font-medium lg:min-w-0"
+      class="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium lg:min-w-0 lg:flex-none"
       :class="itemClass(isActive(link.to))"
     >
       <span
@@ -61,7 +62,7 @@ const pillClass = (active: boolean) => active
     <button
       type="button"
       aria-label="Add concert"
-      class="flex min-h-11 min-w-16 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[var(--fg)] lg:min-w-0"
+      class="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[var(--fg)] lg:min-w-0 lg:flex-none"
       @click="addSheet.openSheet()"
     >
       <span class="flex h-8 w-11 items-center justify-center rounded-full border-2 border-primary text-primary">
@@ -79,7 +80,7 @@ const pillClass = (active: boolean) => active
       aria-label="Ask assistant"
       :aria-expanded="assistantOpen ? 'true' : 'false'"
       data-testid="nav-assistant-action"
-      class="flex min-h-11 min-w-16 flex-col items-center justify-center gap-0.5 text-[11px] font-medium lg:min-w-0"
+      class="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium lg:min-w-0 lg:flex-none"
       :class="itemClass(assistantOpen)"
       @click="agentChat.open = true"
     >
@@ -98,7 +99,7 @@ const pillClass = (active: boolean) => active
     <NuxtLink
       to="/profile"
       :aria-current="profileActive ? 'page' : undefined"
-      class="flex min-h-11 min-w-16 flex-col items-center justify-center gap-0.5 text-[11px] font-medium lg:min-w-0"
+      class="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium lg:min-w-0 lg:flex-none"
       :class="itemClass(profileActive)"
     >
       <span
