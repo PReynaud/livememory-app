@@ -12,6 +12,10 @@ _Avoid_: show, gig
 One artist appearance inside an **Event**.
 _Avoid_: set, performance, log entry
 
+**Bill**:
+The **Concerts** on an **Event**.
+_Avoid_: lineup, schedule, setlist
+
 **Place**:
 The city of an **Event** or **Concert**.
 _Avoid_: venue, location

@@ -13,11 +13,9 @@ import {
 } from './attendance';
 import {
   createEvent,
-  eventAllowsPlaceOverride,
   EVENT_RULE,
   EVENT_RULE_MESSAGE,
   mapPlaceError,
-  placeNameKey,
   type CreateEventInput,
   type EventMemberRecord,
   type EventRecord,
@@ -34,6 +32,11 @@ import {
   type ConcertIdentityConfirm,
   type ConcertIdentityDecision
 } from './concert-identity';
+import {
+  inheritStageId,
+  resolveConcertPlacement,
+  stageNameCarriedOnMove
+} from './concert-placement';
 
 export { dateOutsideEventMessage, formatEventDateRange };
 
@@ -359,52 +362,23 @@ const resolvePlaceAndStage = (
   stages: EventStageRecord[],
   input: { place?: string; stageId?: string | null; stageName?: string | null }
 ): DomainResult<{ place: string; stageId: string | null; stageName: string | null }> => {
-  const submittedPlace = trim(input.place);
-  const inheritedPlace = trim(event.place);
-  const allowsOverride = eventAllowsPlaceOverride(event);
-
-  if (!allowsOverride && submittedPlace && placeNameKey(submittedPlace) !== placeNameKey(inheritedPlace)) {
-    return fail(CONCERT_RULE.placeConflict, CONCERT_RULE_MESSAGE.placeConflict);
+  const decision = resolveConcertPlacement(event, stages, input);
+  if (decision.kind === 'placed') {
+    return ok({
+      place: decision.place,
+      stageId: decision.stageId,
+      stageName: decision.stageName
+    });
   }
 
-  const place = allowsOverride && submittedPlace ? submittedPlace : inheritedPlace;
-  const stageId = trim(input.stageId) || null;
-  const stageName = trim(input.stageName);
-
-  if (event.kind === 'single_night') {
-    const nightVenue = stages[0];
-    if (nightVenue) {
-      return ok({ place, stageId: nightVenue.id, stageName: nightVenue.name });
-    }
-
-    if (!stageName) {
+  switch (decision.kind) {
+    case 'place_conflict':
+      return fail(CONCERT_RULE.placeConflict, CONCERT_RULE_MESSAGE.placeConflict);
+    case 'required_venue':
       return fail(CONCERT_RULE.requiredVenue, CONCERT_RULE_MESSAGE.requiredVenue);
-    }
-
-    return ok({ place, stageId: null, stageName });
-  }
-
-  if (stageId) {
-    const named = stages.find(stage => stage.id === stageId);
-    if (!named) {
+    case 'stage_not_on_event':
       return fail(CONCERT_RULE.stageNotOnEvent, CONCERT_RULE_MESSAGE.stageNotOnEvent);
-    }
-
-    return ok({ place, stageId, stageName: named.name });
   }
-
-  if (stageName) {
-    const named = stages.find(
-      stage => trim(stage.name).toLowerCase() === stageName.toLowerCase()
-    );
-    if (named) {
-      return ok({ place, stageId: named.id, stageName: named.name });
-    }
-
-    return ok({ place, stageId: null, stageName });
-  }
-
-  return ok({ place, stageId: null, stageName: null });
 };
 
 const ensureEventStage = async (
@@ -523,22 +497,6 @@ const constraintText = (error: QueryError): string => {
 
 const isUniqueViolation = (error: QueryError): boolean => {
   return error.code === '23505' || /duplicate key|unique constraint/i.test(constraintText(error));
-};
-
-/** Keep `stage_id` only when both stage fields are omitted. A submitted `stageName` (including null) wins. */
-const inheritStageId = (
-  input: { stageId?: string | null; stageName?: string | null },
-  existingStageId: string | null | undefined
-): string | null | undefined => {
-  if (input.stageId !== undefined) {
-    return input.stageId;
-  }
-
-  if (input.stageName !== undefined) {
-    return null;
-  }
-
-  return existingStageId;
 };
 
 const draftStageLabel = (
@@ -1328,8 +1286,7 @@ export const moveConcert = async (
     return { data: null, error: sourceEvent.error };
   }
 
-  // A night venue does not follow the concert; a festival stage name does.
-  const carriedStageName = sourceEvent.data?.kind === 'festival' ? existing.data.stage_name : null;
+  const carriedStageName = stageNameCarriedOnMove(sourceEvent.data?.kind, existing.data.stage_name);
   const placement = resolvePlaceAndStage(eventResult.data, stagesResult.data ?? [], {
     place: input.place === undefined ? existing.data.place : input.place,
     stageId: input.stageId === undefined ? null : input.stageId,
