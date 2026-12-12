@@ -2912,12 +2912,9 @@ describe('concerts store and pages use domain helpers only', () => {
     );
     expect(editBlock).toMatch(/updateOwnedConcert/);
     expect(editBlock).toMatch(/eventId: targetEventId/);
-    expect(editBlock).toMatch(/needs_choice/);
-    expect(editBlock.indexOf('updateOwnedConcert')).toBeLessThan(editBlock.indexOf('needs_choice'));
-    expect(editBlock).toMatch(/impossible_place/);
-    expect(editBlock).toMatch(/if \(result\.error\)/);
-    expect(editBlock.indexOf('if (result.error)')).toBeLessThan(editBlock.indexOf('Concert saved.'));
-    expect(editBlock).toMatch(/formError\.value = result\.error/);
+    expect(editBlock).toMatch(/decideAddConcertOutcome/);
+    expect(editBlock.indexOf('updateOwnedConcert')).toBeLessThan(editBlock.indexOf('decideAddConcertOutcome'));
+    expect(editBlock).toMatch(/settleAddConcertStep/);
     expect(editBlock).toMatch(/confirm/);
   });
 
