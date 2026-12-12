@@ -657,7 +657,10 @@ describe('attendance stays off pages and the store query path', () => {
     expect(cycleEventGoing).not.toMatch(/loading\.value = true/);
     expect(cycleEventGoing).not.toMatch(/error\.value =/);
     expect(store).toMatch(/cycleEventGoing/);
-    expect(store).toMatch(/kind !== 'single_night'/);
+    expect(store).toMatch(/decideCycleEventGoing/);
+    expect(store).toMatch(/from '#shared\/domain\/attendance-board'/);
+    expect(readFileSync(resolve(process.cwd(), 'shared/domain/attendance-board.ts'), 'utf8'))
+      .toMatch(/eventKind !== 'single_night'/);
     expect(store).toMatch(/eventGoingStatus/);
     expect(store).toMatch(/currentEvent\.value\?\.id !== eventId/);
     expect(store).toMatch(/return currentConcerts\.value/);
@@ -753,9 +756,11 @@ describe('eye toggle replaces the Attended chip on past concerts', () => {
     const toggleSeen = store.slice(store.indexOf('const toggleSeen ='), store.indexOf('const attendThisNight ='));
     expect(toggleSeen).toMatch(/status: 'missed'/);
     expect(toggleSeen).toMatch(/clearAttendance/);
-    expect(toggleSeen).toMatch(/wasSeen \? 'missed' : 'attended'/);
+    expect(toggleSeen).toMatch(/applyToggleSeen/);
     expect(toggleSeen).toMatch(/ensureLastNightBillLoaded/);
     expect(toggleSeen).toMatch(/finally/);
+    const board = read('shared/domain/attendance-board.ts');
+    expect(board).toMatch(/wasSeen \? 'missed' : 'attended'/);
   });
 
   it('keeps a missed concert out of souvenirs and Last night', () => {

@@ -60,12 +60,22 @@ import {
   clearAttendance,
   isConcertPast,
   isConcertSeen,
-  isNightGoingPressed,
   listMyAttendance,
   setAttendance,
   type AttendanceClient,
   type AttendanceStatus
 } from '#shared/domain/attendance';
+import {
+  applyCycleAttendance,
+  applyToggleSeen,
+  decideCycleAttendance,
+  decideCycleEventGoing,
+  decideToggleSeen,
+  eventGoingStatusForConcerts,
+  mergeAttendanceBoard,
+  omitAttendance,
+  replaceAttendanceBoard
+} from '#shared/domain/attendance-board';
 import {
   currentConcertsForEvent,
   omitAttendanceForConcert,
@@ -158,11 +168,7 @@ export const useEventsStore = defineStore('events', () => {
   };
 
   const mergeAttendance = (rows: { concert_id: string; status: AttendanceStatus }[]) => {
-    const next: Record<string, AttendanceStatus> = {};
-    for (const row of rows) {
-      next[row.concert_id] = row.status;
-    }
-    attendanceByConcertId.value = next;
+    attendanceByConcertId.value = replaceAttendanceBoard(rows);
   };
 
   const loadAttendance = async () => {
@@ -190,12 +196,7 @@ export const useEventsStore = defineStore('events', () => {
   };
 
   const eventGoingStatus = (eventId: string): AttendanceStatus | null => {
-    const rows = concertsForEvent(eventId);
-    if (!isNightGoingPressed(rows.map(row => attendanceStatus(row.id)))) {
-      return null;
-    }
-
-    return rows.every(row => concertIsPast(row)) ? 'attended' : 'going';
+    return eventGoingStatusForConcerts(concertsForEvent(eventId), attendanceByConcertId.value);
   };
 
   const isEventGoingBusy = (eventId: string) => {
@@ -945,7 +946,12 @@ export const useEventsStore = defineStore('events', () => {
       return { data: null, error: offline };
     }
 
-    if (attendanceBusyByConcertId.value[concert.id]) {
+    const decision = decideCycleAttendance(
+      concert,
+      attendanceByConcertId.value,
+      isAttendanceBusy(concert.id)
+    );
+    if (decision.kind === 'skip') {
       return { data: null, error: null };
     }
 
@@ -956,12 +962,11 @@ export const useEventsStore = defineStore('events', () => {
     attendanceError.value = null;
 
     try {
-      const current = attendanceStatus(concert.id);
-      const result = current
+      const result = decision.write.kind === 'clear'
         ? await clearAttendance(attendanceClient(), concert.id)
         : await setAttendance(attendanceClient(), {
             concertId: concert.id,
-            status: isConcertPast(concert) ? 'attended' : 'going'
+            status: decision.write.status
           });
 
       if (result.error) {
@@ -969,16 +974,13 @@ export const useEventsStore = defineStore('events', () => {
         return { data: null, error: result.error.message };
       }
 
-      if (current) {
-        attendanceByConcertId.value = Object.fromEntries(
-          Object.entries(attendanceByConcertId.value).filter(([concertId]) => concertId !== concert.id)
-        );
-      } else if (result.data) {
-        attendanceByConcertId.value = {
-          ...attendanceByConcertId.value,
-          [concert.id]: result.data.status
-        };
-      }
+      const writtenStatus = result.data && 'status' in result.data ? result.data.status : null;
+      attendanceByConcertId.value = applyCycleAttendance(
+        attendanceByConcertId.value,
+        concert.id,
+        decision.hadStatus,
+        writtenStatus
+      );
 
       const lastNightBillError = await ensureLastNightBillLoaded();
       if (lastNightBillError) {
@@ -1008,10 +1010,16 @@ export const useEventsStore = defineStore('events', () => {
       return { data: null, error: offline };
     }
 
-    if (!concertIsPast(concert) || attendanceBusyByConcertId.value[concert.id]) {
+    const decision = decideToggleSeen(
+      concert,
+      attendanceByConcertId.value,
+      isAttendanceBusy(concert.id)
+    );
+    if (decision.kind === 'skip') {
       return { data: null, error: null };
     }
 
+    const wasSeen = decision.wasSeen;
     attendanceBusyByConcertId.value = {
       ...attendanceBusyByConcertId.value,
       [concert.id]: true
@@ -1019,9 +1027,11 @@ export const useEventsStore = defineStore('events', () => {
     attendanceError.value = null;
 
     try {
-      const wasSeen = concertSeen(concert);
-      const result = wasSeen
-        ? await setAttendance(attendanceClient(), { concertId: concert.id, status: 'missed' })
+      const result = decision.write.kind === 'set'
+        ? await setAttendance(attendanceClient(), {
+            concertId: concert.id,
+            status: 'missed'
+          })
         : await clearAttendance(attendanceClient(), concert.id);
 
       if (result.error) {
@@ -1029,10 +1039,11 @@ export const useEventsStore = defineStore('events', () => {
         return { data: null, error: result.error.message };
       }
 
-      attendanceByConcertId.value = {
-        ...attendanceByConcertId.value,
-        [concert.id]: wasSeen ? 'missed' : 'attended'
-      };
+      attendanceByConcertId.value = applyToggleSeen(
+        attendanceByConcertId.value,
+        concert.id,
+        wasSeen
+      );
 
       const lastNightBillError = await ensureLastNightBillLoaded();
       if (lastNightBillError) {
@@ -1073,11 +1084,10 @@ export const useEventsStore = defineStore('events', () => {
         return { data: null, error: result.error.message };
       }
 
-      const next = { ...attendanceByConcertId.value };
-      for (const row of result.data ?? []) {
-        next[row.concert_id] = row.status;
-      }
-      attendanceByConcertId.value = next;
+      attendanceByConcertId.value = mergeAttendanceBoard(
+        attendanceByConcertId.value,
+        result.data ?? []
+      );
 
       const lastNightBillError = await ensureLastNightBillLoaded();
       if (lastNightBillError) {
@@ -1102,16 +1112,18 @@ export const useEventsStore = defineStore('events', () => {
     }
 
     const event = events.value.find(row => row.id === eventId) ?? currentEvent.value;
-    if (event?.kind !== 'single_night') {
-      return { data: null, error: null };
-    }
-
     const rows = concertsForEvent(eventId);
-    if (!rows.length || isEventGoingBusy(eventId)) {
+    const decision = decideCycleEventGoing({
+      eventKind: event?.kind,
+      concerts: rows,
+      board: attendanceByConcertId.value,
+      busy: isEventGoingBusy(eventId)
+    });
+    if (decision.kind === 'skip') {
       return { data: null, error: null };
     }
 
-    if (eventGoingStatus(eventId) === null) {
+    if (decision.kind === 'attend') {
       return attendThisNight(eventId);
     }
 
@@ -1137,9 +1149,7 @@ export const useEventsStore = defineStore('events', () => {
           return { data: null, error: result.error.message };
         }
 
-        remaining = Object.fromEntries(
-          Object.entries(remaining).filter(([concertId]) => concertId !== concert.id)
-        ) as Record<string, AttendanceStatus>;
+        remaining = omitAttendance(remaining, concert.id);
       }
 
       attendanceByConcertId.value = remaining;
