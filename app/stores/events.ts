@@ -44,6 +44,8 @@ import {
   listConcertsForEventIds,
   listConcertEventIds,
   listOwnedConcerts,
+  listSouvenirConcerts,
+  type SouvenirConcertRow,
   moveConcert,
   updateConcert,
   type ConcertCreateOutcome,
@@ -115,6 +117,9 @@ export const useEventsStore = defineStore('events', () => {
   const loading = ref(false);
   const loadingMore = ref(false);
   const error = ref<string | null>(null);
+  const souvenirConcerts = ref<SouvenirConcertRow[]>([]);
+  const souvenirLoading = ref(false);
+  const souvenirError = ref<string | null>(null);
   const eventWindowEnd = ref(0);
   const allConcertsLoaded = ref(false);
   const concertEventIndex = ref<ConcertDateTimeRef[]>([]);
@@ -247,6 +252,14 @@ export const useEventsStore = defineStore('events', () => {
     statuses: attendanceByConcertId.value
   }));
 
+  const souvenirInputs = computed(() => souvenirConcerts.value.map(row => ({
+    id: row.id,
+    artist: row.artist,
+    date: row.date,
+    place: row.place,
+    status: attendanceByConcertId.value[row.id] ?? null
+  })));
+
   const lastNightEvent = computed(() => selectLastNightEvent(
     events.value,
     concertRefsForLastNight(concertEventIndex.value, concerts.value),
@@ -351,6 +364,30 @@ export const useEventsStore = defineStore('events', () => {
       if (!options?.silent) {
         loading.value = false;
       }
+    }
+  };
+
+  const loadSouvenirConcerts = async (options?: { silent?: boolean }) => {
+    if (!options?.silent) {
+      souvenirLoading.value = true;
+    }
+    souvenirError.value = null;
+
+    try {
+      const listed = await listSouvenirConcerts(concertsClient());
+      if (listed.error) {
+        souvenirError.value = listed.error.message;
+        return { data: null, error: listed.error.message };
+      }
+
+      souvenirConcerts.value = listed.data ?? [];
+      return { data: souvenirConcerts.value, error: null };
+    } catch (err: unknown) {
+      const errorMessage = getErrorMessage(err, 'Failed to load souvenirs');
+      souvenirError.value = errorMessage;
+      return { data: null, error: errorMessage };
+    } finally {
+      souvenirLoading.value = false;
     }
   };
 
@@ -1139,6 +1176,9 @@ export const useEventsStore = defineStore('events', () => {
     attendanceError,
     loading,
     error,
+    souvenirInputs,
+    souvenirLoading,
+    souvenirError,
     concertsForEvent,
     concertIdsForEvent,
     eventBillReady,
@@ -1157,6 +1197,7 @@ export const useEventsStore = defineStore('events', () => {
     concertSeen,
     loadingMore,
     fetchEvents,
+    loadSouvenirConcerts,
     loadMoreEvents,
     ensureConcertBillsLoaded,
     fetchEvent,

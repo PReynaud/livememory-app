@@ -11,6 +11,10 @@ export const surfaceNameForRoute = (path: string, eventName?: string | null): st
     return 'Profile';
   }
 
+  if (path === '/souvenirs' || path.startsWith('/souvenirs/')) {
+    return 'Your souvenirs';
+  }
+
   if (path.startsWith('/e/')) {
     const name = (eventName ?? '').trim();
     return name ? `Event: ${name}` : '';

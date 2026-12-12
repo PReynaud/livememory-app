@@ -341,7 +341,7 @@ describe('Home Coming up card anatomy', () => {
 });
 
 describe('Home featured and stats surfaces', () => {
-  it('fetches through the store, caps featured, and keeps stats non-tappable', () => {
+  it('fetches through the store, caps featured, and opens souvenirs from the card', () => {
     const home = read('app/pages/home.vue');
     expect(home).toMatch(/fetchEvents/);
     expect(home).toMatch(/featuredEvents/);
@@ -357,11 +357,15 @@ describe('Home featured and stats surfaces', () => {
     expect(home).toMatch(/data-stat="going"/);
     expect(home).not.toMatch(/v-for="event in events"/);
     expect(home).not.toMatch(/for you|Pour vous|album/i);
-    expect(home).not.toMatch(/<NuxtLink/);
+    expect(home.match(/<NuxtLink/g)).toHaveLength(1);
     expect(home).not.toMatch(/<svg/);
     const stats = home.slice(home.indexOf('home-stats'));
-    expect(stats).not.toMatch(/NuxtLink|<a |@click|to="/);
+    expect(stats).toMatch(/to="\/souvenirs"/);
+    expect(stats).not.toMatch(/@click/);
     expect(stats).not.toMatch(/#FF4D8A|text-primary|text-going/);
+    expect(stats).toMatch(/Attended/);
+    expect(stats).toMatch(/Events/);
+    expect(stats).toMatch(/Upcoming/);
 
     const store = read('app/stores/events.ts');
     expect(store).toMatch(/selectFeaturedEvents/);
@@ -497,7 +501,8 @@ describe('Home featured and stats surfaces', () => {
     expect(lastNight).not.toMatch(/justify-between/);
 
     const stats = home.slice(statsIndex);
-    expect(stats).not.toMatch(/NuxtLink|<a |@click|to="/);
+    expect(stats).toMatch(/to="\/souvenirs"/);
+    expect(stats).not.toMatch(/@click/);
 
     const store = read('app/stores/events.ts');
     const lastNightComputed = store.slice(
