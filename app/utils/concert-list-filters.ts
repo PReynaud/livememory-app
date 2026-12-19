@@ -191,7 +191,11 @@ const matchesArtist = (concerts: ConcertRecord[], query: string) => {
     return true;
   }
 
-  return concerts.some(concert => concert.artist.toLowerCase().includes(needle));
+  return concerts.some((concert) => {
+    const names = concert.artists?.length ? concert.artists : [concert.artist];
+    return names.some(name => name.toLowerCase().includes(needle))
+      || concert.artist.toLowerCase().includes(needle);
+  });
 };
 
 export const eventMatchesConcertFilters = (

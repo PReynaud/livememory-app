@@ -98,6 +98,7 @@ describe('event_members kernel', () => {
       'event_id',
       'owner_id',
       'artist',
+      'artist_identity_key',
       'date',
       'time',
       'place',

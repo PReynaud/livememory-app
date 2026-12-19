@@ -1,18 +1,21 @@
 /**
  * Concert identity: whether a draft is the same Concert as an existing row.
  *
- * Candidates are already the same artist and date for one owner. This module
- * does not exclude the row being edited; callers drop that row first.
- * A timed match is artist + date + clock + Stage. An untimed overlap is the
+ * Candidates are already the same ordered artist set and date for one owner.
+ * This module does not exclude the row being edited; callers drop that row first.
+ * A timed match is artist set + date + clock + Stage. An untimed overlap is the
  * same Stage when either side has no clock. Place is checked only after a
  * timed match: the same Place attaches, a different Place is impossible.
  */
+
+import { sameIdentityArtists } from './concert-artists';
 
 export type ConcertIdentityConfirm = 'attach' | 'create';
 
 export type ConcertIdentityCandidate = {
   id: string;
   artist: string;
+  artists?: string[];
   place: string;
   time: string | null;
   stage_name?: string | null;
@@ -146,18 +149,29 @@ export const concludeUniqueRace = <T extends ConcertIdentityCandidate>(
 export const concertIdentityUnchanged = (
   current: {
     artist: string;
+    artists?: string[];
     date: string;
     time: string | null | undefined;
     stage_name?: string | null;
   },
   next: {
-    artist: string;
+    artist?: string;
+    artists?: string[];
     date: string;
     time?: string | null;
     stageName?: string | null;
   }
 ): boolean => {
-  return sameIdentityArtist(current.artist, next.artist)
+  const currentArtists = current.artists?.length
+    ? current.artists
+    : [current.artist];
+  const nextArtists = next.artists?.length
+    ? next.artists
+    : next.artist != null
+      ? [next.artist]
+      : [];
+
+  return sameIdentityArtists(currentArtists, nextArtists)
     && trim(current.date) === trim(next.date)
     && normalizeConcertClock(current.time) === normalizeConcertClock(next.time)
     && sameStageName(current.stage_name, next.stageName);

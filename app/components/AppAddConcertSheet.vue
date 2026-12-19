@@ -11,7 +11,11 @@ import {
   type AddConcertOutcomeStep,
   type AddConcertWriteView
 } from '#shared/domain/add-concert-protocol';
-import { CONCERT_RULE_MESSAGE, transparentSingleNightName } from '#shared/domain/concerts';
+import {
+  CONCERT_RULE_MESSAGE,
+  concertArtistsOrFallback,
+  transparentSingleNightName
+} from '#shared/domain/concerts';
 import { JOINER_IMPACT_COPY } from '#shared/domain/membership';
 import { CATALOG_KIND } from '#shared/domain/catalog';
 import { hasPlaceName, placeNameKey } from '#shared/domain/places';
@@ -32,7 +36,9 @@ const { events, sessionUserId } = storeToRefs(eventsStore);
 const { lockEvent } = storeToRefs(sheet);
 
 const picker = ref('');
-const artists = ref<string[]>(['']);
+const primaryArtist = ref('');
+const collaborators = ref<string[]>([]);
+const soireeArtists = ref<string[]>([]);
 const eventName = ref('');
 const startDate = ref('');
 const endDate = ref('');
@@ -52,13 +58,6 @@ const editLoaded = ref(false);
 const artistSuggestions = ref<string[]>([]);
 const citySuggestions = ref<string[]>([]);
 const venueSuggestions = ref<string[]>([]);
-
-const artist = computed({
-  get: () => artists.value[0] ?? '',
-  set: (value: string) => {
-    artists.value = [value, ...artists.value.slice(1)];
-  }
-});
 
 let catalogTimer: ReturnType<typeof setTimeout> | null = null;
 let cityTimer: ReturnType<typeof setTimeout> | null = null;
@@ -120,9 +119,12 @@ const isExistingFestival = computed(() => selectedEvent.value?.kind === 'festiva
 const nightVenue = computed(() => (isExistingNight.value ? eventStages.value[0]?.name ?? '' : ''));
 const showVenueField = computed(() => isNewNight.value || isExistingNight.value);
 const venueLocked = computed(() => isExistingNight.value && Boolean(nightVenue.value));
-const showAddAnotherArtist = computed(() => !isEdit.value && artist.value.trim().length > 0);
+const showAddCollaborator = computed(() => primaryArtist.value.trim().length > 0);
+const showAddAnotherArtist = computed(() => !isEdit.value && primaryArtist.value.trim().length > 0);
 const eventFieldInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.requiredEvent);
-const artistFieldInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.requiredArtist);
+const artistFieldInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.requiredArtist
+  || formError.value === CONCERT_RULE_MESSAGE.duplicateArtists);
+const duplicateArtistsInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.duplicateArtists);
 const dateFieldInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.requiredDate);
 const placeFieldInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.requiredPlace);
 const venueFieldInvalid = computed(() => formError.value === CONCERT_RULE_MESSAGE.requiredVenue);
@@ -240,27 +242,74 @@ const onVenueSearch = (term: string) => {
   void loadVenues(term);
 };
 
-const addArtistRow = () => {
-  artists.value = [...artists.value, ''];
+const collabArtistNames = () => {
+  return [
+    primaryArtist.value.trim(),
+    ...collaborators.value.map(name => name.trim()).filter(Boolean)
+  ].filter(Boolean);
 };
 
-const setArtistAt = (index: number, value: unknown) => {
-  const next = [...artists.value];
+const hasDuplicateArtists = (names: string[]) => {
+  const seen = new Set<string>();
+  for (const name of names) {
+    const key = name.toLowerCase();
+    if (seen.has(key)) {
+      return true;
+    }
+    seen.add(key);
+  }
+  return false;
+};
+
+const addCollaboratorRow = () => {
+  collaborators.value = [...collaborators.value, ''];
+};
+
+const addSoireeArtistRow = () => {
+  soireeArtists.value = [...soireeArtists.value, ''];
+};
+
+const setPrimaryArtist = (value: unknown) => {
+  primaryArtist.value = String(value ?? '');
+};
+
+const setCollaboratorAt = (index: number, value: unknown) => {
+  const next = [...collaborators.value];
   next[index] = String(value ?? '');
-  artists.value = next;
+  collaborators.value = next;
 };
 
-const onArtistSearch = (index: number, term: string) => {
-  setArtistAt(index, term);
+const setSoireeArtistAt = (index: number, value: unknown) => {
+  const next = [...soireeArtists.value];
+  next[index] = String(value ?? '');
+  soireeArtists.value = next;
+};
+
+const onPrimaryArtistSearch = (term: string) => {
+  setPrimaryArtist(term);
   searchCatalog(CATALOG_KIND.artist, term);
 };
 
-const removeArtistRow = (index: number) => {
-  if (index === 0) {
-    return;
-  }
+const onCollaboratorSearch = (index: number, term: string) => {
+  setCollaboratorAt(index, term);
+  searchCatalog(CATALOG_KIND.artist, term);
+};
 
-  artists.value = artists.value.filter((_, rowIndex) => rowIndex !== index);
+const onSoireeArtistSearch = (index: number, term: string) => {
+  setSoireeArtistAt(index, term);
+  searchCatalog(CATALOG_KIND.artist, term);
+};
+
+const removeCollaboratorRow = (index: number) => {
+  collaborators.value = collaborators.value.filter((_, rowIndex) => rowIndex !== index);
+};
+
+const removeSoireeArtistRow = (index: number) => {
+  soireeArtists.value = soireeArtists.value.filter((_, rowIndex) => rowIndex !== index);
+};
+
+const collaboratorLabel = (index: number) => {
+  return index === 0 ? 'Collaborator' : `Collaborator ${index + 1}`;
 };
 
 const focusArtist = async () => {
@@ -278,7 +327,9 @@ const resetForOpen = async () => {
   confirmMove.value = false;
   hasJoiners.value = false;
   notes.value = '';
-  artists.value = [''];
+  primaryArtist.value = '';
+  collaborators.value = [];
+  soireeArtists.value = [];
   concertTime.value = '';
   stageName.value = '';
   artistSuggestions.value = [];
@@ -313,7 +364,10 @@ const resetForOpen = async () => {
       if (event) {
         applyEvent(event);
       }
-      artist.value = concert.artist;
+      const named = concertArtistsOrFallback(concert);
+      primaryArtist.value = named[0] ?? '';
+      collaborators.value = named.slice(1);
+      soireeArtists.value = [];
       concertDate.value = concert.date;
       concertTime.value = concert.time ? concert.time.slice(0, 5) : '';
       notes.value = concert.notes ?? '';
@@ -544,9 +598,19 @@ const persist = async (confirm?: 'attach' | 'create') => {
         }
       }
 
+      const editArtists = collabArtistNames();
+      if (editArtists.length === 0) {
+        formError.value = CONCERT_RULE_MESSAGE.requiredArtist;
+        return;
+      }
+      if (hasDuplicateArtists(editArtists)) {
+        formError.value = CONCERT_RULE_MESSAGE.duplicateArtists;
+        return;
+      }
+
       const result = await eventsStore.updateOwnedConcert({
         concertId: sheet.concertId,
-        artist: artist.value,
+        artists: editArtists,
         date: nextDate,
         time: concertTime.value,
         notes: notes.value,
@@ -575,21 +639,31 @@ const persist = async (confirm?: 'attach' | 'create') => {
       picker.value = sheet.eventId;
     }
 
-    const names = artists.value.map(name => name.trim()).filter(Boolean);
-    if (names.length === 0) {
+    const collabNames = collabArtistNames();
+    if (collabNames.length === 0) {
       formError.value = CONCERT_RULE_MESSAGE.requiredArtist;
       return;
     }
+    if (hasDuplicateArtists(collabNames)) {
+      formError.value = CONCERT_RULE_MESSAGE.duplicateArtists;
+      return;
+    }
+
+    const soireeNames = soireeArtists.value.map(name => name.trim()).filter(Boolean);
+    const createBatches: string[][] = [
+      collabNames,
+      ...soireeNames.map(name => [name])
+    ];
 
     const intendedEventId = picker.value;
     const openingNewEvent = isNewNight.value || isNewFestival.value;
     let createdEventId: string | null = null;
 
-    for (const [index, name] of names.entries()) {
+    for (const [index, names] of createBatches.entries()) {
       const result = await eventsStore.createOwnedConcert(
         createdEventId
           ? {
-              artist: name,
+              artists: names,
               date: isNewFestival.value ? concertDate.value : startDate.value,
               time: concertTime.value,
               place: place.value,
@@ -597,7 +671,10 @@ const persist = async (confirm?: 'attach' | 'create') => {
               confirm: index === 0 ? confirm : undefined,
               eventId: createdEventId
             }
-          : buildInput(name, index === 0 ? confirm : undefined)
+          : {
+              ...buildInput(names[0]!, index === 0 ? confirm : undefined),
+              artists: names
+            }
       );
 
       const step: AddConcertOutcomeStep = decideAddConcertOutcome({
@@ -618,7 +695,7 @@ const persist = async (confirm?: 'attach' | 'create') => {
       return;
     }
 
-    toast.add({ title: names.length > 1 ? 'Concerts added.' : 'Concert added.' });
+    toast.add({ title: createBatches.length > 1 ? 'Concerts added.' : 'Concert added.' });
 
     if (createdEventId) {
       picker.value = createdEventId;
@@ -793,54 +870,134 @@ const slideoverUi = {
           <p class="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
             Artist
           </p>
+          <UFormField
+            label="Artist"
+            name="artist"
+            required
+            class="min-w-0"
+            :error="artistFieldInvalid"
+          >
+            <UInputMenu
+              id="add-concert-artist"
+              :model-value="primaryArtist"
+              mode="autocomplete"
+              :items="artistSuggestions"
+              :disabled="pendingChoice"
+              :content="{ hideWhenEmpty: true }"
+              class="w-full"
+              :aria-invalid="artistFieldInvalid ? true : undefined"
+              @update:model-value="setPrimaryArtist($event)"
+              @update:search-term="onPrimaryArtistSearch($event)"
+            />
+          </UFormField>
+
           <div
-            v-for="(name, index) in artists"
-            :key="`artist-${index}`"
+            v-for="(name, index) in collaborators"
+            :key="`collaborator-${index}`"
             class="flex items-end gap-2"
           >
             <UFormField
-              :label="index === 0 ? 'Artist' : `Artist ${index + 1}`"
-              :name="`artist-${index}`"
-              required
+              :label="collaboratorLabel(index)"
+              :name="`collaborator-${index}`"
               class="min-w-0 flex-1"
-              :error="index === 0 && artistFieldInvalid"
+              :error="Boolean(duplicateArtistsInvalid)"
             >
               <UInputMenu
-                :id="index === 0 ? 'add-concert-artist' : undefined"
                 :model-value="name"
                 mode="autocomplete"
                 :items="artistSuggestions"
                 :disabled="pendingChoice"
                 :content="{ hideWhenEmpty: true }"
                 class="w-full"
-                :aria-invalid="index === 0 && artistFieldInvalid ? true : undefined"
-                @update:model-value="setArtistAt(index, $event)"
-                @update:search-term="onArtistSearch(index, $event)"
+                @update:model-value="setCollaboratorAt(index, $event)"
+                @update:search-term="onCollaboratorSearch(index, $event)"
               />
             </UFormField>
             <UButton
-              v-if="index > 0"
               type="button"
               icon="i-lucide-x"
               color="neutral"
               variant="ghost"
               square
-              aria-label="Remove artist"
+              aria-label="Remove collaborator"
               :disabled="pendingChoice"
-              @click="removeArtistRow(index)"
+              @click="removeCollaboratorRow(index)"
             />
           </div>
 
-          <UButton
+          <div
+            v-if="showAddCollaborator"
+            class="space-y-1"
+          >
+            <UButton
+              type="button"
+              label="Add collaborator"
+              color="neutral"
+              variant="link"
+              class="px-0 font-semibold text-[var(--fg)]"
+              :disabled="pendingChoice"
+              @click="addCollaboratorRow"
+            />
+            <p class="text-[12px] text-muted">
+              Same performance — one attendance.
+            </p>
+          </div>
+
+          <div
+            v-if="soireeArtists.length"
+            class="space-y-2.5 border-t border-[var(--hairline)] pt-2.5"
+          >
+            <div
+              v-for="(name, index) in soireeArtists"
+              :key="`soiree-${index}`"
+              class="flex items-end gap-2"
+            >
+              <UFormField
+                :label="`Artist ${index + 2}`"
+                :name="`soiree-artist-${index}`"
+                class="min-w-0 flex-1"
+              >
+                <UInputMenu
+                  :model-value="name"
+                  mode="autocomplete"
+                  :items="artistSuggestions"
+                  :disabled="pendingChoice"
+                  :content="{ hideWhenEmpty: true }"
+                  class="w-full"
+                  @update:model-value="setSoireeArtistAt(index, $event)"
+                  @update:search-term="onSoireeArtistSearch(index, $event)"
+                />
+              </UFormField>
+              <UButton
+                type="button"
+                icon="i-lucide-x"
+                color="neutral"
+                variant="ghost"
+                square
+                aria-label="Remove artist"
+                :disabled="pendingChoice"
+                @click="removeSoireeArtistRow(index)"
+              />
+            </div>
+          </div>
+
+          <div
             v-if="showAddAnotherArtist"
-            type="button"
-            label="Add another artist"
-            color="neutral"
-            variant="link"
-            class="px-0 font-semibold text-[var(--fg)]"
-            :disabled="pendingChoice"
-            @click="addArtistRow"
-          />
+            class="space-y-1"
+          >
+            <UButton
+              type="button"
+              label="Add another artist"
+              color="neutral"
+              variant="link"
+              class="px-0 font-semibold text-[var(--fg)]"
+              :disabled="pendingChoice"
+              @click="addSoireeArtistRow"
+            />
+            <p class="text-[12px] text-muted">
+              Separate set — another concert on this night.
+            </p>
+          </div>
         </section>
 
         <section class="lm-form-panel space-y-2.5">

@@ -97,7 +97,8 @@ export const createLiveMemoryMcpServer = (client: unknown) => {
     description:
       'Create a Concert with the same identity rules as the UI. Outcomes are created, attached, needs_choice, or impossible_place. When needs_choice, call again with confirm attach or create. Omit eventId and newEvent to transparently create a single_night Event.',
     inputSchema: {
-      artist: z.string().describe('Artist or group'),
+      artist: z.string().optional().describe('Singleton artist or group; maps to artists: [artist]'),
+      artists: z.array(z.string()).min(1).optional().describe('Ordered artists for one Concert; preferred over artist when both appear'),
       date: z.string().describe('Concert date YYYY-MM-DD'),
       time: z.string().nullable().optional().describe('Optional clock time HH:MM'),
       place: z.string().optional().describe('City only, never a Venue; required for transparent create'),
@@ -114,7 +115,8 @@ export const createLiveMemoryMcpServer = (client: unknown) => {
     description: 'Update an owned Concert. Identity, dates, City, and Stage rules match the UI.',
     inputSchema: {
       concertId: z.string().describe('Concert id'),
-      artist: z.string().describe('Artist or group'),
+      artist: z.string().optional().describe('Singleton artist or group; maps to artists: [artist]'),
+      artists: z.array(z.string()).min(1).optional().describe('Ordered artists for one Concert; preferred over artist when both appear'),
       date: z.string().describe('Concert date YYYY-MM-DD'),
       time: z.string().nullable().optional().describe('Optional clock time HH:MM'),
       notes: z.string().nullable().optional().describe('Owner notes; omitted for joiners'),

@@ -1,4 +1,5 @@
 import { placeNameKey } from './events';
+import { concertArtistsOrFallback } from './concert-artists';
 
 export type ArtistPageAttendance = 'going' | 'attended' | 'missed' | null;
 
@@ -6,6 +7,7 @@ export type ArtistPageConcertInput = {
   id: string;
   event_id: string;
   artist: string;
+  artists?: string[];
   date: string;
   place: string;
 };
@@ -71,6 +73,8 @@ const recordSpelling = (bucket: Map<string, Map<string, number>>, key: string, a
   bucket.set(key, spellings);
 };
 
+const namedArtists = (concert: ArtistPageConcertInput) => concertArtistsOrFallback(concert);
+
 export const normalizeArtistPageKey = (value: string | null | undefined) => {
   return placeNameKey(value);
 };
@@ -90,20 +94,38 @@ export const buildArtistPage = (
   const anySpellings = new Map<string, Map<string, number>>();
 
   for (const concert of concerts) {
-    const artistKey = placeNameKey(concert.artist);
-    recordSpelling(anySpellings, artistKey, concert.artist);
-    if (attendanceByConcertId[concert.id] === 'attended') {
-      recordSpelling(attendedSpellings, artistKey, concert.artist);
+    for (const name of namedArtists(concert)) {
+      const artistKey = placeNameKey(name);
+      recordSpelling(anySpellings, artistKey, name);
+      if (attendanceByConcertId[concert.id] === 'attended') {
+        recordSpelling(attendedSpellings, artistKey, name);
+      }
     }
   }
 
   const sightings = concerts
     .filter((concert) => {
-      return placeNameKey(concert.artist) === key
-        && attendanceByConcertId[concert.id] === 'attended';
+      if (attendanceByConcertId[concert.id] !== 'attended') {
+        return false;
+      }
+
+      return namedArtists(concert).some(name => placeNameKey(name) === key);
     })
     .sort((left, right) => left.date.localeCompare(right.date) || left.id.localeCompare(right.id))
     .map((concert) => {
+      const coArtistSpellings = new Map<string, Map<string, number>>();
+
+      // Same-Concert collaborators (AD-MA-5).
+      for (const name of namedArtists(concert)) {
+        const collaboratorKey = placeNameKey(name);
+        if (!collaboratorKey || collaboratorKey === key) {
+          continue;
+        }
+
+        recordSpelling(coArtistSpellings, collaboratorKey, name);
+      }
+
+      // Same Event + same calendar day + also attended (existing bill mates).
       const coArtistRows = concerts.filter((candidate) => {
         if (candidate.id === concert.id) {
           return false;
@@ -113,17 +135,18 @@ export const buildArtistPage = (
           return false;
         }
 
-        const candidateKey = placeNameKey(candidate.artist);
-        if (!candidateKey || candidateKey === key) {
-          return false;
-        }
-
         return attendanceByConcertId[candidate.id] === 'attended';
       });
 
-      const coArtistSpellings = new Map<string, Map<string, number>>();
       for (const row of coArtistRows) {
-        recordSpelling(coArtistSpellings, placeNameKey(row.artist), row.artist);
+        for (const name of namedArtists(row)) {
+          const candidateKey = placeNameKey(name);
+          if (!candidateKey || candidateKey === key) {
+            continue;
+          }
+
+          recordSpelling(coArtistSpellings, candidateKey, name);
+        }
       }
 
       const coArtists = [...coArtistSpellings.keys()]

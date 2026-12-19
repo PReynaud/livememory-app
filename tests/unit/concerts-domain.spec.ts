@@ -18,11 +18,13 @@ import {
   CONCERT_IDENTITY,
   CONCERT_RULE,
   CONCERT_RULE_MESSAGE,
+  concertArtistIdentityKey,
   createConcert,
   dateOutsideEventMessage,
   deleteConcert,
   EVENTS_LIST_WINDOW,
   nextEventsListWindowEnd,
+  joinArtistDisplayLabel,
   listConcertsForEvent,
   listConcertEventIds,
   listConcertsForEventIds,
@@ -30,10 +32,12 @@ import {
   moveConcert,
   transparentSingleNightName,
   updateConcert,
+  type ConcertArtistRecord,
   type ConcertRecord,
   type ConcertsClient
 } from '../../shared/domain/concerts';
 import { groupConcertsByDate, isCompactBill, eventNameDiffersFromArtist, formatConcertMetaLine, shouldShowDayHeaders } from '../../app/utils/concert-groups';
+import { sameIdentityArtists } from '../../shared/domain/concert-artists';
 
 const migrationsDir = resolve(process.cwd(), 'supabase/migrations');
 
@@ -135,8 +139,21 @@ const createMockConcertsClient = (options?: {
   };
   const concerts = (options?.concerts ?? []).map((concert) => {
     const venue = concert.stage_id ? null : nightVenueFor(concert.event_id);
-    return venue ? { ...concert, stage_id: venue.id, stage_name: venue.name } : concert;
+    const withVenue = venue ? { ...concert, stage_id: venue.id, stage_name: venue.name } : concert;
+    const artists = withVenue.artists?.length ? withVenue.artists : [withVenue.artist];
+    return {
+      ...withVenue,
+      artists,
+      artist_identity_key: withVenue.artist_identity_key ?? concertArtistIdentityKey(artists)
+    };
   });
+  const concertArtists: ConcertArtistRecord[] = concerts.flatMap(concert => (
+    (concert.artists ?? [concert.artist]).map((name, index) => ({
+      concert_id: concert.id,
+      position: index + 1,
+      name
+    }))
+  ));
   const members = [...(options?.members ?? [])];
   const concertInserts: Record<string, unknown>[] = [];
   const concertUpdates: Record<string, unknown>[] = [];
@@ -149,7 +166,77 @@ const createMockConcertsClient = (options?: {
   let identityLookups = 0;
 
   const client = {
-    from: (table: 'events' | 'concerts' | 'attendance' | 'attendance_effective' | 'event_stages' | 'concert_notes' | 'event_members') => {
+    from: (table: 'events' | 'concerts' | 'concert_artists' | 'attendance' | 'attendance_effective' | 'event_stages' | 'concert_notes' | 'event_members') => {
+      if (table === 'concert_artists') {
+        return {
+          insert: (row: Record<string, unknown> | Record<string, unknown>[]) => {
+            const rows = Array.isArray(row) ? row : [row];
+            for (const entry of rows) {
+              concertArtists.push({
+                concert_id: String(entry.concert_id),
+                position: Number(entry.position),
+                name: String(entry.name)
+              });
+            }
+            return {
+              select: () => ({
+                single: async () => ({
+                  data: {
+                    concert_id: String(rows[0]?.concert_id ?? ''),
+                    position: Number(rows[0]?.position ?? 1),
+                    name: String(rows[0]?.name ?? '')
+                  },
+                  error: null
+                })
+              })
+            };
+          },
+          select: () => ({
+            order: async () => ({ data: concertArtists, error: null }),
+            eq: (column: string, value: string) => ({
+              maybeSingle: async () => ({
+                data: concertArtists.find(row => String(row[column as keyof ConcertArtistRecord]) === value) ?? null,
+                error: null
+              }),
+              order: async () => ({
+                data: concertArtists
+                  .filter(row => String(row[column as keyof ConcertArtistRecord]) === value)
+                  .sort((left, right) => left.position - right.position),
+                error: null
+              }),
+              eq: () => ({
+                maybeSingle: async () => ({ data: null, error: null }),
+                order: async () => ({ data: [], error: null })
+              })
+            }),
+            in: (column: string, values: readonly string[]) => ({
+              order: async () => ({
+                data: concertArtists
+                  .filter(row => values.includes(String(row[column as keyof ConcertArtistRecord])))
+                  .sort((left, right) => left.position - right.position),
+                error: null
+              })
+            })
+          }),
+          update: () => ({
+            eq: () => ({
+              select: () => ({
+                single: async () => ({ data: null, error: { message: 'not implemented' } })
+              })
+            })
+          }),
+          delete: () => ({
+            eq: async (column: string, value: string) => {
+              for (let index = concertArtists.length - 1; index >= 0; index -= 1) {
+                if (String(concertArtists[index]![column as keyof ConcertArtistRecord]) === value) {
+                  concertArtists.splice(index, 1);
+                }
+              }
+              return { data: null, error: null };
+            }
+          })
+        };
+      }
       if (table === 'event_members') {
         return {
           select: () => ({
@@ -382,6 +469,10 @@ const createMockConcertsClient = (options?: {
                 if (nightVenue) {
                   row = { ...row, stage_id: nightVenue.id, stage_name: nightVenue.name };
                 }
+                const artist = String(row.artist);
+                const identityKey = row.artist_identity_key == null || row.artist_identity_key === ''
+                  ? concertArtistIdentityKey([artist])
+                  : String(row.artist_identity_key);
                 const created: ConcertRecord = {
                   id: `44444444-4444-4444-8444-${String(concerts.length).padStart(12, '0')}`,
                   event_id: String(row.event_id),
@@ -390,7 +481,9 @@ const createMockConcertsClient = (options?: {
                     ?? events.find(event => event.id === row.event_id)?.owner_id
                     ?? 'owner-1'
                   ),
-                  artist: String(row.artist),
+                  artist,
+                  artists: [artist],
+                  artist_identity_key: identityKey,
                   date: String(row.date),
                   time: row.time == null || row.time === '' ? null : String(row.time),
                   place: String(row.place),
@@ -463,10 +556,15 @@ const createMockConcertsClient = (options?: {
                   }
 
                   const current = concerts[index]!;
+                  const nextArtist = row.artist === undefined ? current.artist : String(row.artist);
+                  const nextIdentity = row.artist_identity_key === undefined
+                    ? (current.artist_identity_key ?? concertArtistIdentityKey([nextArtist]))
+                    : String(row.artist_identity_key);
                   const updated: ConcertRecord = {
                     ...current,
                     event_id: row.event_id === undefined ? current.event_id : String(row.event_id),
-                    artist: row.artist === undefined ? current.artist : String(row.artist),
+                    artist: nextArtist,
+                    artist_identity_key: nextIdentity,
                     date: row.date === undefined ? current.date : String(row.date),
                     time: row.time === undefined
                       ? current.time
@@ -498,6 +596,11 @@ const createMockConcertsClient = (options?: {
             if (index >= 0) {
               const removed = concerts[index]!;
               concerts.splice(index, 1);
+              for (let artistIndex = concertArtists.length - 1; artistIndex >= 0; artistIndex -= 1) {
+                if (concertArtists[artistIndex]?.concert_id === removed.id) {
+                  concertArtists.splice(artistIndex, 1);
+                }
+              }
               for (let attendanceIndex = attendanceRows.length - 1; attendanceIndex >= 0; attendanceIndex -= 1) {
                 if (attendanceRows[attendanceIndex]?.concert_id === removed.id) {
                   attendanceRows.splice(attendanceIndex, 1);
@@ -516,6 +619,7 @@ const createMockConcertsClient = (options?: {
     client: client as unknown as ConcertsClient & EventsClient,
     events,
     concerts,
+    concertArtists,
     concertInserts,
     concertUpdates,
     concertDeletes,
@@ -634,6 +738,35 @@ describe('concerts migration kernel', () => {
     expect(sql).toMatch(/Authenticated users can select name catalog/);
     expect(sql).not.toMatch(/Stage or Scene is required/);
     expect(sql).not.toMatch(/service_role/);
+  });
+
+  it('adds ordered concert_artists with identity key and singleton backfill', () => {
+    const migration = readMigrations().find(file => file.name.includes('concert_artists'));
+    expect(migration).toBeTruthy();
+    const sql = migration?.sql ?? '';
+
+    expect(sql).toMatch(/create table public\.concert_artists/);
+    expect(sql).toMatch(/concert_artists_concert_name_ci_idx/);
+    expect(sql).toMatch(/artist_identity_key/);
+    expect(sql).toMatch(/concerts_owner_artist_identity_date_time_stage_idx/);
+    expect(sql).toMatch(/insert into public\.concert_artists/);
+    expect(sql).toMatch(/position, name\)\s*select id, 1, btrim\(artist\)/i);
+    expect(sql).not.toMatch(/split_part|regexp_split|string_to_array/);
+    expect(sql).toMatch(/concert_artists_catalog_remember_names/);
+  });
+});
+
+describe('multi-artist helpers', () => {
+  it('joins dense labels and rejects duplicate artists without splitting band names', () => {
+    expect(joinArtistDisplayLabel(['Cult of Luna', 'Julie Christmas'])).toBe(
+      'Cult of Luna and Julie Christmas'
+    );
+    expect(joinArtistDisplayLabel(['A', 'B', 'C'])).toBe('A, B, and C');
+    expect(concertArtistIdentityKey(['Cult of Luna', 'Julie Christmas'])).toBe(
+      concertArtistIdentityKey(['cult of luna', ' julie christmas '])
+    );
+    expect(sameIdentityArtists(['Cult of Luna'], ['Cult of Luna', 'Julie Christmas'])).toBe(false);
+    expect(joinArtistDisplayLabel(['Zeal & Ardor'])).toBe('Zeal & Ardor');
   });
 });
 
@@ -2836,6 +2969,7 @@ describe('concerts store and pages use domain helpers only', () => {
     expect(sheet).toMatch(/Add concert/);
     expect(sheet).toMatch(/Edit concert/);
     expect(sheet).toMatch(/Private\. Never on your public profile\./);
+    expect(sheet).toMatch(/Add collaborator/);
     expect(sheet).toMatch(/Add another artist/);
     expect(sheet).toMatch(/isEdit/);
     expect(sheet).toMatch(/deleteOwnedConcert|confirmDelete/);
@@ -3052,5 +3186,114 @@ describe('concert Event rules', () => {
     expect(result.error?.message).toContain(CONCERT_RULE_MESSAGE.dateOutsideEvent);
     expect(result.error?.message).toContain('20/08/2026');
     expect(result.error?.message).toContain('22/08/2026');
+  });
+});
+
+describe('multi-artist createConcert identity', () => {
+  it('creates one Concert with ordered artists and a joined display cache', async () => {
+    const { client, concertInserts, concertArtists } = createMockConcertsClient({
+      events: [festivalRow]
+    });
+
+    const result = await createConcert(client, {
+      artists: ['Cult of Luna', 'Julie Christmas'],
+      date: '2026-08-20',
+      time: '21:00',
+      stageName: 'Main',
+      eventId: festivalRow.id
+    });
+
+    expect(result.error).toBeNull();
+    expect(result.outcome).toBe(CONCERT_IDENTITY.created);
+    expect(result.data?.artist).toBe('Cult of Luna and Julie Christmas');
+    expect(result.data?.artists).toEqual(['Cult of Luna', 'Julie Christmas']);
+    expect(concertInserts[0]).toMatchObject({
+      artist: 'Cult of Luna and Julie Christmas',
+      artist_identity_key: concertArtistIdentityKey(['Cult of Luna', 'Julie Christmas'])
+    });
+    expect(concertArtists.filter(row => row.concert_id === result.data?.id).map(row => row.name))
+      .toEqual(['Cult of Luna', 'Julie Christmas']);
+  });
+
+  it('creates when artist sets differ at the same timed slot', async () => {
+    const existing: ConcertRecord = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      event_id: festivalRow.id,
+      owner_id: festivalRow.owner_id,
+      artist: 'Cult of Luna and Julie Christmas',
+      artists: ['Cult of Luna', 'Julie Christmas'],
+      artist_identity_key: concertArtistIdentityKey(['Cult of Luna', 'Julie Christmas']),
+      date: '2026-08-20',
+      time: '21:00',
+      place: 'Paris',
+      stage_name: 'Main'
+    };
+
+    const { client, concertInserts } = createMockConcertsClient({
+      events: [festivalRow],
+      concerts: [existing],
+      stages: [{ id: 'main-1', event_id: festivalRow.id, name: 'Main' }]
+    });
+
+    const result = await createConcert(client, {
+      artist: 'Cult of Luna',
+      date: '2026-08-20',
+      time: '21:00',
+      stageName: 'Main',
+      eventId: festivalRow.id
+    });
+
+    expect(result.error).toBeNull();
+    expect(result.outcome).toBe(CONCERT_IDENTITY.created);
+    expect(concertInserts).toHaveLength(1);
+    expect(result.data?.artists).toEqual(['Cult of Luna']);
+  });
+
+  it('attaches when the ordered artist set matches', async () => {
+    const existing: ConcertRecord = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      event_id: festivalRow.id,
+      owner_id: festivalRow.owner_id,
+      artist: 'Cult of Luna and Julie Christmas',
+      artists: ['Cult of Luna', 'Julie Christmas'],
+      artist_identity_key: concertArtistIdentityKey(['Cult of Luna', 'Julie Christmas']),
+      date: '2026-08-20',
+      time: '21:00',
+      place: 'Paris',
+      stage_name: 'Main'
+    };
+
+    const { client, concertInserts } = createMockConcertsClient({
+      events: [festivalRow],
+      concerts: [existing],
+      stages: [{ id: 'main-1', event_id: festivalRow.id, name: 'Main' }]
+    });
+
+    const result = await createConcert(client, {
+      artists: ['cult of luna', 'julie christmas'],
+      date: '2026-08-20',
+      time: '21:00',
+      stageName: 'Main',
+      eventId: festivalRow.id
+    });
+
+    expect(result.error).toBeNull();
+    expect(result.outcome).toBe(CONCERT_IDENTITY.attached);
+    expect(result.data?.id).toBe(existing.id);
+    expect(concertInserts).toHaveLength(0);
+  });
+
+  it('rejects duplicate artist names on one Concert', async () => {
+    const { client } = createMockConcertsClient({ events: [festivalRow] });
+
+    const result = await createConcert(client, {
+      artists: ['Justice', 'justice'],
+      date: '2026-08-20',
+      eventId: festivalRow.id
+    });
+
+    expect(result.data).toBeNull();
+    expect(result.error?.ruleId).toBe(CONCERT_RULE.duplicateArtists);
+    expect(result.error?.message).toBe(CONCERT_RULE_MESSAGE.duplicateArtists);
   });
 });

@@ -171,9 +171,57 @@ export type Database = {
         }
         Relationships: []
       }
+      concert_artists: {
+        Row: {
+          concert_id: string
+          name: string
+          position: number
+        }
+        Insert: {
+          concert_id: string
+          name: string
+          position: number
+        }
+        Update: {
+          concert_id?: string
+          name?: string
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "concert_artists_concert_id_fkey"
+            columns: ["concert_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_effective"
+            referencedColumns: ["concert_id"]
+          },
+          {
+            foreignKeyName: "concert_artists_concert_id_fkey"
+            columns: ["concert_id"]
+            isOneToOne: false
+            referencedRelation: "concert_notes"
+            referencedColumns: ["concert_id"]
+          },
+          {
+            foreignKeyName: "concert_artists_concert_id_fkey"
+            columns: ["concert_id"]
+            isOneToOne: false
+            referencedRelation: "concerts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "concert_artists_concert_id_fkey"
+            columns: ["concert_id"]
+            isOneToOne: false
+            referencedRelation: "shared_list_concerts"
+            referencedColumns: ["concert_id"]
+          },
+        ]
+      }
       concerts: {
         Row: {
           artist: string
+          artist_identity_key: string
           created_at: string | null
           date: string
           event_id: string
@@ -188,6 +236,7 @@ export type Database = {
         }
         Insert: {
           artist: string
+          artist_identity_key: string
           created_at?: string | null
           date: string
           event_id: string
@@ -202,6 +251,7 @@ export type Database = {
         }
         Update: {
           artist?: string
+          artist_identity_key?: string
           created_at?: string | null
           date?: string
           event_id?: string

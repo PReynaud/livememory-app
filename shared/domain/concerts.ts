@@ -28,10 +28,16 @@ import {
   concertIdentityUnchanged,
   decideConcertIdentity,
   normalizeConcertClock,
-  sameIdentityArtist,
   type ConcertIdentityConfirm,
   type ConcertIdentityDecision
 } from './concert-identity';
+import {
+  concertArtistIdentityKey,
+  concertArtistsOrFallback,
+  joinArtistDisplayLabel,
+  normalizeConcertArtists,
+  CONCERT_ARTISTS_RULE_MESSAGE
+} from './concert-artists';
 import {
   inheritStageId,
   resolveConcertPlacement,
@@ -39,9 +45,19 @@ import {
 } from './concert-placement';
 
 export { dateOutsideEventMessage, formatEventDateRange };
+export {
+  joinArtistDisplayLabel,
+  normalizeConcertArtists,
+  concertArtistIdentityKey,
+  concertArtistsOrFallback,
+  sameIdentityArtists,
+  CONCERT_ARTISTS_RULE,
+  CONCERT_ARTISTS_RULE_MESSAGE
+} from './concert-artists';
 
 export const CONCERT_RULE = {
   requiredArtist: 'required_artist',
+  duplicateArtists: 'duplicate_artists',
   requiredDate: 'required_date',
   requiredEvent: 'required_event',
   requiredPlace: 'required_place',
@@ -57,6 +73,7 @@ export const CONCERT_RULE = {
 
 export const CONCERT_RULE_MESSAGE = {
   requiredArtist: 'Artist is required.',
+  duplicateArtists: CONCERT_ARTISTS_RULE_MESSAGE.duplicateArtists,
   requiredDate: 'Date is required.',
   requiredEvent: 'Event is required.',
   requiredPlace: 'City is required.',
@@ -87,6 +104,8 @@ export type ConcertRecord = {
   event_id: string;
   owner_id: string;
   artist: string;
+  artists?: string[];
+  artist_identity_key?: string;
   date: string;
   time: string | null;
   place: string;
@@ -97,16 +116,23 @@ export type ConcertRecord = {
   created_at?: string | null;
 };
 
+export type ConcertArtistRecord = {
+  concert_id: string;
+  position: number;
+  name: string;
+};
+
 /** Columns `authenticated` may SELECT on `concerts` after notes moved to `concert_notes`. */
 export const CONCERT_VISIBLE_COLUMNS
-  = 'id,event_id,owner_id,artist,date,time,place,stage_id,stage_name,venue_id,created_at' as const;
+  = 'id,event_id,owner_id,artist,artist_identity_key,date,time,place,stage_id,stage_name,venue_id,created_at' as const;
 
 export type CreateConcertResult = DomainResult<ConcertRecord> & {
   outcome: ConcertCreateOutcome | null;
 };
 
 export type CreateConcertInput = {
-  artist: string;
+  artist?: string;
+  artists?: string[];
   date: string;
   time?: string | null;
   place?: string;
@@ -119,7 +145,8 @@ export type CreateConcertInput = {
 
 export type UpdateConcertInput = {
   concertId: string;
-  artist: string;
+  artist?: string;
+  artists?: string[];
   date: string;
   time?: string | null;
   notes?: string | null;
@@ -160,7 +187,7 @@ type EqFilter<T> = {
 };
 
 type TableApi<T> = {
-  insert: (values: Record<string, unknown>) => {
+  insert: (values: Record<string, unknown> | Record<string, unknown>[]) => {
     select: (columns?: string) => {
       single: () => Promise<QueryResult<T>>;
     };
@@ -202,6 +229,7 @@ export type ConcertsClient = {
   from: {
     (relation: 'events'): TableApi<EventRecord>;
     (relation: 'concerts'): TableApi<ConcertRecord>;
+    (relation: 'concert_artists'): TableApi<ConcertArtistRecord>;
     (relation: 'event_stages'): TableApi<EventStageRecord>;
     (relation: 'concert_notes'): TableApi<ConcertNoteRecord>;
     (relation: 'event_members'): TableApi<EventMemberRecord>;
@@ -305,6 +333,120 @@ const attachOwnerNotes = async (
     }))
   );
 };
+
+const attachConcertArtists = async (
+  client: ConcertsClient,
+  concerts: ConcertRecord[]
+): Promise<DomainResult<ConcertRecord[]>> => {
+  if (concerts.length === 0) {
+    return ok([]);
+  }
+
+  const ids = concerts.map(concert => concert.id);
+  const { data, error } = await client
+    .from('concert_artists')
+    .select('concert_id, position, name')
+    .in('concert_id', ids)
+    .order('concert_id', { ascending: true });
+
+  if (error) {
+    return {
+      data: null,
+      error: persistFailed(error)
+    };
+  }
+
+  const sorted = [...(data ?? [])].sort((left, right) => {
+    const byConcert = left.concert_id.localeCompare(right.concert_id);
+    if (byConcert !== 0) {
+      return byConcert;
+    }
+
+    return left.position - right.position;
+  });
+
+  const namesByConcert = new Map<string, string[]>();
+  for (const row of sorted) {
+    const list = namesByConcert.get(row.concert_id) ?? [];
+    list.push(row.name);
+    namesByConcert.set(row.concert_id, list);
+  }
+
+  return ok(
+    concerts.map((concert) => {
+      const artists = namesByConcert.get(concert.id);
+      if (artists && artists.length > 0) {
+        return { ...concert, artists };
+      }
+
+      const fallback = trim(concert.artist);
+      return {
+        ...concert,
+        artists: fallback ? [fallback] : []
+      };
+    })
+  );
+};
+
+const hydrateConcerts = async (
+  client: ConcertsClient,
+  concerts: ConcertRecord[],
+  options?: { notes?: boolean }
+): Promise<DomainResult<ConcertRecord[]>> => {
+  const withArtists = await attachConcertArtists(client, concerts);
+  if (withArtists.error || !withArtists.data) {
+    return withArtists;
+  }
+
+  if (options?.notes === false) {
+    return withArtists;
+  }
+
+  return attachOwnerNotes(client, withArtists.data);
+};
+
+const replaceConcertArtists = async (
+  client: ConcertsClient,
+  concertId: string,
+  artists: readonly string[]
+): Promise<DomainResult<null>> => {
+  const deleted = await client.from('concert_artists').delete().eq('concert_id', concertId);
+  if (deleted.error) {
+    return { data: null, error: persistFailed(deleted.error) };
+  }
+
+  for (const [index, name] of artists.entries()) {
+    const { error } = await client
+      .from('concert_artists')
+      .insert({
+        concert_id: concertId,
+        position: index + 1,
+        name
+      })
+      .select('concert_id, position, name')
+      .single();
+
+    if (error) {
+      return { data: null, error: persistFailed(error) };
+    }
+  }
+
+  return ok(null);
+};
+
+const sameArtistSpellings = (left: readonly string[], right: readonly string[]) => {
+  return left.length === right.length && left.every((name, index) => name === right[index]);
+};
+
+const withArtistsOnRecord = (
+  concert: ConcertRecord,
+  artists: readonly string[]
+): ConcertRecord => ({
+  ...concert,
+  artists: [...artists],
+  artist: joinArtistDisplayLabel(artists),
+  artist_identity_key: concertArtistIdentityKey(artists)
+});
 
 const eventRangeFromCreateInput = (
   input: CreateEventInput
@@ -544,10 +686,11 @@ const createResultFromIdentity = (
 
 const listIdentityCandidates = async (
   client: ConcertsClient,
-  artist: string,
+  artists: readonly string[],
   date: string,
   ownerId?: string | null
 ): Promise<DomainResult<ConcertRecord[]>> => {
+  const identityKey = concertArtistIdentityKey(artists);
   const byDate = client.from('concerts').select(CONCERT_VISIBLE_COLUMNS).eq('date', date);
   const scoped = ownerId ? byDate.eq('owner_id', ownerId) : byDate;
   const { data, error } = await scoped.order('date', { ascending: true });
@@ -559,7 +702,15 @@ const listIdentityCandidates = async (
     };
   }
 
-  return ok((data ?? []).filter(concert => sameIdentityArtist(concert.artist, artist)));
+  const matched = (data ?? []).filter((concert) => {
+    if (concert.artist_identity_key) {
+      return concert.artist_identity_key === identityKey;
+    }
+
+    return concertArtistIdentityKey(concertArtistsOrFallback(concert)) === identityKey;
+  });
+
+  return hydrateConcerts(client, matched, { notes: false });
 };
 
 const writeAttachTime = async (
@@ -582,7 +733,7 @@ const writeAttachTime = async (
   if (error && isUniqueViolation(error)) {
     const retry = await listIdentityCandidates(
       client,
-      existing.artist,
+      concertArtistsOrFallback(existing),
       existing.date,
       existing.owner_id
     );
@@ -716,10 +867,17 @@ export const createConcert = async (
   client: ConcertsClient,
   input: CreateConcertInput
 ): Promise<CreateConcertResult> => {
-  const artist = trim(input.artist);
-  if (!artist) {
-    return failCreate(CONCERT_RULE.requiredArtist, CONCERT_RULE_MESSAGE.requiredArtist);
+  const artistsResult = normalizeConcertArtists(input);
+  if (artistsResult.error || !artistsResult.data) {
+    return failCreate(
+      artistsResult.error?.ruleId ?? CONCERT_RULE.requiredArtist,
+      artistsResult.error?.message ?? CONCERT_RULE_MESSAGE.requiredArtist
+    );
   }
+
+  const artists = artistsResult.data;
+  const artist = joinArtistDisplayLabel(artists);
+  const artistIdentityKey = concertArtistIdentityKey(artists);
 
   const festival = input.newEvent;
   if (festival?.kind === 'festival') {
@@ -842,7 +1000,7 @@ export const createConcert = async (
 
   const candidatesResult = await listIdentityCandidates(
     client,
-    artist,
+    artists,
     date,
     target.data.event?.owner_id
   );
@@ -940,6 +1098,7 @@ export const createConcert = async (
   const payload = {
     event_id: event.id,
     artist,
+    artist_identity_key: artistIdentityKey,
     date,
     time: draftTime,
     place: placement.data.place,
@@ -953,7 +1112,7 @@ export const createConcert = async (
     await rollbackNewEvent(client, createdEventId);
 
     if (error && isUniqueViolation(error)) {
-      const retry = await listIdentityCandidates(client, artist, date, event.owner_id);
+      const retry = await listIdentityCandidates(client, artists, date, event.owner_id);
       if (retry.error) {
         return {
           data: null,
@@ -985,22 +1144,31 @@ export const createConcert = async (
     return failCreate('persist_failed', 'Failed to create concert');
   }
 
+  const junction = await replaceConcertArtists(client, data.id, artists);
+  if (junction.error) {
+    await rollbackNewConcert(client, data.id);
+    await rollbackNewEvent(client, createdEventId);
+    return failCreate(junction.error.ruleId, junction.error.message);
+  }
+
+  const created = withArtistsOnRecord(data, artists);
+
   if (createdEventId && request.newEvent?.kind === 'single_night') {
-    const attendanceError = await applyOwnerAttendanceDefault(client, data);
+    const attendanceError = await applyOwnerAttendanceDefault(client, created);
     if (attendanceError) {
-      await rollbackNewConcert(client, data.id);
+      await rollbackNewConcert(client, created.id);
       await rollbackNewEvent(client, createdEventId);
       return attendanceError;
     }
   } else {
-    const inherited = await inheritNightGoingIfSiblingAttending(client, event, data);
+    const inherited = await inheritNightGoingIfSiblingAttending(client, event, created);
     if (inherited) {
-      await rollbackNewConcert(client, data.id);
+      await rollbackNewConcert(client, created.id);
       return inherited;
     }
   }
 
-  return okCreate(data, CONCERT_IDENTITY.created);
+  return okCreate(created, CONCERT_IDENTITY.created);
 };
 
 const optionalNotes = (value: string | null | undefined): string | null => {
@@ -1029,25 +1197,32 @@ const loadConcert = async (
     return fail(CONCERT_RULE.ownership, CONCERT_RULE_MESSAGE.ownership);
   }
 
-  const withNotes = await attachOwnerNotes(client, [data]);
-  if (withNotes.error || !withNotes.data?.[0]) {
+  const hydrated = await hydrateConcerts(client, [data]);
+  if (hydrated.error || !hydrated.data?.[0]) {
     return {
       data: null,
-      error: withNotes.error
+      error: hydrated.error
     };
   }
 
-  return ok(withNotes.data[0]);
+  return ok(hydrated.data[0]);
 };
 
 export const updateConcert = async (
   client: ConcertsClient,
   input: UpdateConcertInput
 ): Promise<CreateConcertResult> => {
-  const artist = trim(input.artist);
-  if (!artist) {
-    return failCreate(CONCERT_RULE.requiredArtist, CONCERT_RULE_MESSAGE.requiredArtist);
+  const artistsResult = normalizeConcertArtists(input);
+  if (artistsResult.error || !artistsResult.data) {
+    return failCreate(
+      artistsResult.error?.ruleId ?? CONCERT_RULE.requiredArtist,
+      artistsResult.error?.message ?? CONCERT_RULE_MESSAGE.requiredArtist
+    );
   }
+
+  const artists = artistsResult.data;
+  const artist = joinArtistDisplayLabel(artists);
+  const artistIdentityKey = concertArtistIdentityKey(artists);
 
   const date = trim(input.date);
   if (!date || !CIVIL_DATE.test(date)) {
@@ -1077,7 +1252,7 @@ export const updateConcert = async (
   const targetEventId = requestedEventId || current.event_id;
 
   const eventResult = await resolveEvent(client, {
-    artist,
+    artists,
     date,
     eventId: targetEventId
   });
@@ -1114,7 +1289,7 @@ export const updateConcert = async (
 
   const nextStageName = placement.data.stageName;
   const identityUnchanged = concertIdentityUnchanged(current, {
-    artist,
+    artists,
     date,
     time: draftTime,
     stageName: nextStageName
@@ -1123,7 +1298,7 @@ export const updateConcert = async (
   if (!identityUnchanged) {
     const candidatesResult = await listIdentityCandidates(
       client,
-      artist,
+      artists,
       date,
       current.owner_id
     );
@@ -1168,6 +1343,7 @@ export const updateConcert = async (
 
   const payload = {
     artist,
+    artist_identity_key: artistIdentityKey,
     date,
     time: draftTime,
     place: placement.data.place,
@@ -1188,7 +1364,7 @@ export const updateConcert = async (
     if (error && isUniqueViolation(error)) {
       const retry = await listIdentityCandidates(
         client,
-        artist,
+        artists,
         date,
         current.owner_id
       );
@@ -1219,9 +1395,17 @@ export const updateConcert = async (
     };
   }
 
+  const previousArtists = concertArtistsOrFallback(current);
+  if (!sameArtistSpellings(previousArtists, artists)) {
+    const junction = await replaceConcertArtists(client, data.id, artists);
+    if (junction.error) {
+      return failCreate(junction.error.ruleId, junction.error.message);
+    }
+  }
+
   return {
     data: {
-      ...data,
+      ...withArtistsOnRecord(data, artists),
       notes: optionalNotes(input.notes)
     },
     error: null,
@@ -1328,7 +1512,16 @@ export const moveConcert = async (
     };
   }
 
-  return ok(data);
+  return hydrateConcerts(client, [data]).then((hydrated) => {
+    if (hydrated.error || !hydrated.data?.[0]) {
+      return {
+        data: null,
+        error: hydrated.error
+      };
+    }
+
+    return ok(hydrated.data[0]);
+  });
 };
 
 export const deleteConcert = async (
@@ -1383,15 +1576,15 @@ export const listConcertsForEvent = async (
     };
   }
 
-  const withNotes = await attachOwnerNotes(client, data ?? []);
-  if (withNotes.error || !withNotes.data) {
+  const hydrated = await hydrateConcerts(client, data ?? []);
+  if (hydrated.error || !hydrated.data) {
     return {
       data: null,
-      error: withNotes.error
+      error: hydrated.error
     };
   }
 
-  return ok(sortConcerts(withNotes.data));
+  return ok(sortConcerts(hydrated.data));
 };
 
 export const EVENTS_LIST_WINDOW = 20;
@@ -1430,15 +1623,15 @@ export const listConcertsForEventIds = async (
     };
   }
 
-  const withNotes = await attachOwnerNotes(client, data ?? []);
-  if (withNotes.error || !withNotes.data) {
+  const hydrated = await hydrateConcerts(client, data ?? []);
+  if (hydrated.error || !hydrated.data) {
     return {
       data: null,
-      error: withNotes.error
+      error: hydrated.error
     };
   }
 
-  return ok(sortConcerts(withNotes.data));
+  return ok(sortConcerts(hydrated.data));
 };
 
 export const listOwnedConcerts = async (
@@ -1456,15 +1649,15 @@ export const listOwnedConcerts = async (
     };
   }
 
-  const withNotes = await attachOwnerNotes(client, data ?? []);
-  if (withNotes.error || !withNotes.data) {
+  const hydrated = await hydrateConcerts(client, data ?? []);
+  if (hydrated.error || !hydrated.data) {
     return {
       data: null,
-      error: withNotes.error
+      error: hydrated.error
     };
   }
 
-  return ok(sortConcerts(withNotes.data));
+  return ok(sortConcerts(hydrated.data));
 };
 
 export const listConcertEventIds = async (
@@ -1496,6 +1689,7 @@ export const listConcertEventIds = async (
 export type SouvenirConcertRow = {
   id: string;
   artist: string;
+  artists: string[];
   date: string;
   place: string;
 };
@@ -1504,6 +1698,7 @@ export type ArtistJournalConcertRow = {
   id: string;
   event_id: string;
   artist: string;
+  artists: string[];
   date: string;
   place: string;
 };
@@ -1526,9 +1721,26 @@ export const listSouvenirConcerts = async (
     };
   }
 
-  return ok((data ?? []).map(row => ({
+  const hydrated = await attachConcertArtists(client, (data ?? []).map(row => ({
+    id: row.id,
+    event_id: '',
+    owner_id: '',
+    artist: row.artist,
+    date: row.date,
+    time: null,
+    place: row.place
+  })));
+  if (hydrated.error || !hydrated.data) {
+    return {
+      data: null,
+      error: hydrated.error
+    };
+  }
+
+  return ok(hydrated.data.map(row => ({
     id: row.id,
     artist: row.artist,
+    artists: concertArtistsOrFallback(row),
     date: row.date,
     place: row.place
   })));
@@ -1552,10 +1764,27 @@ export const listArtistJournalConcerts = async (
     };
   }
 
-  return ok((data ?? []).map(row => ({
+  const hydrated = await attachConcertArtists(client, (data ?? []).map(row => ({
+    id: row.id,
+    event_id: row.event_id,
+    owner_id: '',
+    artist: row.artist,
+    date: row.date,
+    time: null,
+    place: row.place
+  })));
+  if (hydrated.error || !hydrated.data) {
+    return {
+      data: null,
+      error: hydrated.error
+    };
+  }
+
+  return ok(hydrated.data.map(row => ({
     id: row.id,
     event_id: row.event_id,
     artist: row.artist,
+    artists: concertArtistsOrFallback(row),
     date: row.date,
     place: row.place
   })));
