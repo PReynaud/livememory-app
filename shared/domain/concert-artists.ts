@@ -25,7 +25,10 @@ export const resolveArtistInput = (input: {
   artist?: string | null;
 }): string[] => {
   if (input.artists != null) {
-    return input.artists.map(trim);
+    const names = input.artists.map(trim);
+    if (names.some(Boolean)) {
+      return names;
+    }
   }
 
   if (input.artist != null) {

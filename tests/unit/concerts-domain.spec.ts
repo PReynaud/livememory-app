@@ -118,6 +118,8 @@ const createMockConcertsClient = (options?: {
   stages?: EventStageRecord[];
   concertInsertError?: QueryError;
   concertUpdateError?: QueryError;
+  concertArtistInsertError?: QueryError;
+  concertArtistInsertFailCount?: number;
   missFirstIdentityLookup?: boolean;
   attendanceInsertError?: QueryError;
   attendance?: AttendanceRecord[];
@@ -164,6 +166,7 @@ const createMockConcertsClient = (options?: {
   const attendanceRows: AttendanceRecord[] = [...(options?.attendance ?? [])];
   const attendanceInserts: Record<string, unknown>[] = [];
   let identityLookups = 0;
+  let artistInsertFailsLeft = options?.concertArtistInsertFailCount ?? 0;
 
   const client = {
     from: (table: 'events' | 'concerts' | 'concert_artists' | 'attendance' | 'attendance_effective' | 'event_stages' | 'concert_notes' | 'event_members') => {
@@ -171,23 +174,30 @@ const createMockConcertsClient = (options?: {
         return {
           insert: (row: Record<string, unknown> | Record<string, unknown>[]) => {
             const rows = Array.isArray(row) ? row : [row];
-            for (const entry of rows) {
-              concertArtists.push({
-                concert_id: String(entry.concert_id),
-                position: Number(entry.position),
-                name: String(entry.name)
-              });
-            }
             return {
               select: () => ({
-                single: async () => ({
-                  data: {
-                    concert_id: String(rows[0]?.concert_id ?? ''),
-                    position: Number(rows[0]?.position ?? 1),
-                    name: String(rows[0]?.name ?? '')
-                  },
-                  error: null
-                })
+                single: async () => {
+                  if (artistInsertFailsLeft > 0 && options?.concertArtistInsertError) {
+                    artistInsertFailsLeft -= 1;
+                    return { data: null, error: options.concertArtistInsertError };
+                  }
+
+                  for (const entry of rows) {
+                    concertArtists.push({
+                      concert_id: String(entry.concert_id),
+                      position: Number(entry.position),
+                      name: String(entry.name)
+                    });
+                  }
+                  return {
+                    data: {
+                      concert_id: String(rows[0]?.concert_id ?? ''),
+                      position: Number(rows[0]?.position ?? 1),
+                      name: String(rows[0]?.name ?? '')
+                    },
+                    error: null
+                  };
+                }
               })
             };
           },
@@ -741,7 +751,7 @@ describe('concerts migration kernel', () => {
   });
 
   it('adds ordered concert_artists with identity key and singleton backfill', () => {
-    const migration = readMigrations().find(file => file.name.includes('concert_artists'));
+    const migration = readMigrations().find(file => file.name.includes('20261219193000_concert_artists'));
     expect(migration).toBeTruthy();
     const sql = migration?.sql ?? '';
 
@@ -753,6 +763,15 @@ describe('concerts migration kernel', () => {
     expect(sql).toMatch(/position, name\)\s*select id, 1, btrim\(artist\)/i);
     expect(sql).not.toMatch(/split_part|regexp_split|string_to_array/);
     expect(sql).toMatch(/concert_artists_catalog_remember_names/);
+    expect(sql).toMatch(/position\(E'\\x1f'/);
+  });
+
+  it('skips ensure-singleton catalog path for multi-name identity keys', () => {
+    const migration = readMigrations().find(file =>
+      file.name.includes('concert_artists_skip_joined_catalog'));
+    expect(migration).toBeTruthy();
+    expect(migration?.sql ?? '').toMatch(/position\(E'\\x1f'/);
+    expect(migration?.sql ?? '').toMatch(/concerts_ensure_singleton_artist_row/);
   });
 });
 
@@ -3281,6 +3300,45 @@ describe('multi-artist createConcert identity', () => {
     expect(result.outcome).toBe(CONCERT_IDENTITY.attached);
     expect(result.data?.id).toBe(existing.id);
     expect(concertInserts).toHaveLength(0);
+  });
+
+  it('restores previous junction when artist rewrite fails mid-replace', async () => {
+    const existing: ConcertRecord = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      event_id: festivalRow.id,
+      owner_id: festivalRow.owner_id,
+      artist: 'Cult of Luna',
+      artists: ['Cult of Luna'],
+      artist_identity_key: concertArtistIdentityKey(['Cult of Luna']),
+      date: '2026-08-20',
+      time: '21:00',
+      place: 'Paris',
+      stage_name: 'Main'
+    };
+
+    const { client, concerts, concertArtists, concertUpdates } = createMockConcertsClient({
+      events: [festivalRow],
+      concerts: [existing],
+      stages: [{ id: 'main-1', event_id: festivalRow.id, name: 'Main' }],
+      concertArtistInsertError: { message: 'junction insert failed' },
+      concertArtistInsertFailCount: 1
+    });
+
+    const result = await updateConcert(client, {
+      concertId: existing.id,
+      artists: ['Cult of Luna', 'Julie Christmas'],
+      date: '2026-08-20',
+      time: '21:00',
+      stageName: 'Main',
+      eventId: festivalRow.id
+    });
+
+    expect(result.data).toBeNull();
+    expect(result.error?.message).toMatch(/junction insert failed/);
+    expect(concerts.find(row => row.id === existing.id)?.artist).toBe('Cult of Luna');
+    expect(concertArtists.filter(row => row.concert_id === existing.id).map(row => row.name))
+      .toEqual(['Cult of Luna']);
+    expect(concertUpdates.some(row => row.artist === 'Cult of Luna and Julie Christmas')).toBe(false);
   });
 
   it('rejects duplicate artist names on one Concert', async () => {

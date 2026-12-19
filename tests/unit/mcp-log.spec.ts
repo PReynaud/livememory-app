@@ -101,6 +101,57 @@ describe('MCP log tools call domain, not SQL', () => {
     });
   });
 
+  it('create_concert and list_concerts forward ordered artists[]', async () => {
+    const collab = {
+      ...concert,
+      artist: 'Cult of Luna and Julie Christmas',
+      artists: ['Cult of Luna', 'Julie Christmas']
+    };
+    const createConcert = vi.fn().mockResolvedValue({
+      data: collab,
+      error: null,
+      outcome: CONCERT_IDENTITY.created
+    });
+    const listOwnedConcerts = vi.fn().mockResolvedValue({
+      data: [collab],
+      error: null
+    });
+
+    const created = await invokeLogTool(
+      'create_concert',
+      {
+        artists: ['Cult of Luna', 'Julie Christmas'],
+        date: '2026-08-18',
+        place: 'Paris'
+      },
+      {},
+      domainStub({ createConcert })
+    );
+    expect(createConcert.mock.calls[0]?.[1]).toMatchObject({
+      artists: ['Cult of Luna', 'Julie Christmas']
+    });
+    expect(created).toMatchObject({
+      ok: true,
+      data: collab
+    });
+
+    const listed = await invokeLogTool(
+      'list_concerts',
+      {},
+      {},
+      domainStub({ listOwnedConcerts })
+    );
+    expect(listOwnedConcerts).toHaveBeenCalled();
+    expect(listed).toMatchObject({
+      ok: true,
+      data: [collab]
+    });
+    expect((listed as { data: typeof collab[] }).data[0]?.artists).toEqual([
+      'Cult of Luna',
+      'Julie Christmas'
+    ]);
+  });
+
   it('forwards stageName on create, update, and move concert', async () => {
     const createConcert = vi.fn().mockResolvedValue({
       data: concert,

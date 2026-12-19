@@ -3,6 +3,7 @@ import {
   concertArtistIdentityKey,
   joinArtistDisplayLabel,
   normalizeConcertArtists,
+  resolveArtistInput,
   sameIdentityArtists
 } from '../../shared/domain/concert-artists';
 
@@ -15,6 +16,12 @@ describe('concert-artists', () => {
 
     expect(result.error).toBeNull();
     expect(result.data).toEqual(['Cult of Luna', 'Julie Christmas']);
+  });
+
+  it('falls through empty artists[] to singleton artist', () => {
+    expect(resolveArtistInput({ artists: [], artist: 'Zeal & Ardor' })).toEqual(['Zeal & Ardor']);
+    expect(resolveArtistInput({ artists: ['  ', ''], artist: 'Justice' })).toEqual(['Justice']);
+    expect(normalizeConcertArtists({ artists: [], artist: 'Zeal & Ardor' }).data).toEqual(['Zeal & Ardor']);
   });
 
   it('maps singleton artist for compatibility', () => {

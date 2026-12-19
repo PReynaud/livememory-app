@@ -50,18 +50,37 @@ export const createEmbeddedMcpServer = (
     args => call('create_event', args, client, allowedOperations));
   server.registerTool('create_concert', {
     inputSchema: {
-      artist: z.string(), date: z.string(), time: z.string().nullable().optional(),
-      place: z.string().optional(), stageId: z.string().nullable().optional(),
-      stageName: z.string().nullable().optional(), eventId: z.string().optional(),
-      newEvent: z.object(eventShape).optional(), confirm: z.enum(['attach', 'create']).optional()
+      artist: z.string().optional(),
+      artists: z.array(z.string()).min(1).optional(),
+      date: z.string(),
+      time: z.string().nullable().optional(),
+      place: z.string().optional(),
+      stageId: z.string().nullable().optional(),
+      stageName: z.string().nullable().optional(),
+      eventId: z.string().optional(),
+      newEvent: z.object(eventShape).optional(),
+      confirm: z.enum(['attach', 'create']).optional()
     }
   }, args => call('create_concert', args, client, allowedOperations));
   server.registerTool('update_event', { inputSchema: { eventId: z.string(), ...eventShape } },
     args => call('update_event', args, client, allowedOperations));
   server.registerTool('delete_event', { inputSchema: { eventId: z.string(), confirm: z.boolean().optional() } },
     args => call('delete_event', args, client, allowedOperations));
-  server.registerTool('update_concert', { inputSchema: { concertId: z.string(), artist: z.string(), date: z.string() } },
-    args => call('update_concert', args, client, allowedOperations));
+  server.registerTool('update_concert', {
+    inputSchema: {
+      concertId: z.string(),
+      artist: z.string().optional(),
+      artists: z.array(z.string()).min(1).optional(),
+      date: z.string(),
+      time: z.string().nullable().optional(),
+      notes: z.string().nullable().optional(),
+      place: z.string().optional(),
+      stageId: z.string().nullable().optional(),
+      stageName: z.string().nullable().optional(),
+      eventId: z.string().optional(),
+      confirm: z.enum(['attach', 'create']).optional()
+    }
+  }, args => call('update_concert', args, client, allowedOperations));
   server.registerTool('move_concert', { inputSchema: { concertId: z.string(), targetEventId: z.string(), confirm: z.boolean().optional() } },
     args => call('move_concert', args, client, allowedOperations));
   server.registerTool('delete_concert', { inputSchema: { concertId: z.string(), confirm: z.boolean().optional() } },

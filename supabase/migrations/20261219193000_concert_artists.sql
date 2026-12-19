@@ -143,6 +143,12 @@ security invoker
 set search_path = public
 as $$
 begin
+  -- Multi-name identity keys use U+001F between ordered lowercased names.
+  -- Skip so the dense "A and B" cache is never catalogued as an artist name.
+  if position(E'\x1f' in coalesce(new.artist_identity_key, '')) > 0 then
+    return new;
+  end if;
+
   if not exists (
     select 1
     from public.concert_artists

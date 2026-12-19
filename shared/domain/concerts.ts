@@ -405,16 +405,28 @@ const hydrateConcerts = async (
   return attachOwnerNotes(client, withArtists.data);
 };
 
-const replaceConcertArtists = async (
+const loadConcertArtistRows = async (
+  client: ConcertsClient,
+  concertId: string
+): Promise<DomainResult<ConcertArtistRecord[]>> => {
+  const { data, error } = await client
+    .from('concert_artists')
+    .select('concert_id, position, name')
+    .eq('concert_id', concertId)
+    .order('position', { ascending: true });
+
+  if (error) {
+    return { data: null, error: persistFailed(error) };
+  }
+
+  return ok(data ?? []);
+};
+
+const insertConcertArtistRows = async (
   client: ConcertsClient,
   concertId: string,
   artists: readonly string[]
 ): Promise<DomainResult<null>> => {
-  const deleted = await client.from('concert_artists').delete().eq('concert_id', concertId);
-  if (deleted.error) {
-    return { data: null, error: persistFailed(deleted.error) };
-  }
-
   for (const [index, name] of artists.entries()) {
     const { error } = await client
       .from('concert_artists')
@@ -429,6 +441,72 @@ const replaceConcertArtists = async (
     if (error) {
       return { data: null, error: persistFailed(error) };
     }
+  }
+
+  return ok(null);
+};
+
+const restoreConcertArtistRows = async (
+  client: ConcertsClient,
+  previous: readonly ConcertArtistRecord[]
+): Promise<void> => {
+  for (const row of previous) {
+    await client
+      .from('concert_artists')
+      .insert({
+        concert_id: row.concert_id,
+        position: row.position,
+        name: row.name
+      })
+      .select('concert_id, position, name')
+      .single();
+  }
+};
+
+/** Replace junction rows; restore previous rows if the write fails after delete. */
+const replaceConcertArtists = async (
+  client: ConcertsClient,
+  concertId: string,
+  artists: readonly string[]
+): Promise<DomainResult<null>> => {
+  const previous = await loadConcertArtistRows(client, concertId);
+  if (previous.error || !previous.data) {
+    return previous.error
+      ? { data: null, error: previous.error }
+      : { data: null, error: persistFailed({ message: 'Failed to load concert artists' }) };
+  }
+
+  const deleted = await client.from('concert_artists').delete().eq('concert_id', concertId);
+  if (deleted.error) {
+    return { data: null, error: persistFailed(deleted.error) };
+  }
+
+  const inserted = await insertConcertArtistRows(client, concertId, artists);
+  if (inserted.error) {
+    await restoreConcertArtistRows(client, previous.data);
+    return inserted;
+  }
+
+  return ok(null);
+};
+
+const restoreConcertArtistCache = async (
+  client: ConcertsClient,
+  concertId: string,
+  previous: Pick<ConcertRecord, 'artist' | 'artist_identity_key'>
+): Promise<DomainResult<null>> => {
+  const { error } = await client
+    .from('concerts')
+    .update({
+      artist: previous.artist,
+      artist_identity_key: previous.artist_identity_key
+    })
+    .eq('id', concertId)
+    .select(CONCERT_VISIBLE_COLUMNS)
+    .single();
+
+  if (error) {
+    return { data: null, error: persistFailed(error) };
   }
 
   return ok(null);
@@ -1341,6 +1419,20 @@ export const updateConcert = async (
     return { data: null, error: stageRow.error, outcome: null };
   }
 
+  const previousArtists = concertArtistsOrFallback(current);
+  const previousCache = {
+    artist: current.artist,
+    artist_identity_key: current.artist_identity_key ?? concertArtistIdentityKey(previousArtists)
+  };
+
+  // Write junction before concerts cache so a failed replace leaves identity unchanged.
+  if (!sameArtistSpellings(previousArtists, artists)) {
+    const junction = await replaceConcertArtists(client, current.id, artists);
+    if (junction.error) {
+      return failCreate(junction.error.ruleId, junction.error.message);
+    }
+  }
+
   const payload = {
     artist,
     artist_identity_key: artistIdentityKey,
@@ -1361,6 +1453,11 @@ export const updateConcert = async (
     .single();
 
   if (error || !data) {
+    if (!sameArtistSpellings(previousArtists, artists)) {
+      await replaceConcertArtists(client, current.id, previousArtists);
+      await restoreConcertArtistCache(client, current.id, previousCache);
+    }
+
     if (error && isUniqueViolation(error)) {
       const retry = await listIdentityCandidates(
         client,
@@ -1393,14 +1490,6 @@ export const updateConcert = async (
       error: error ? mapConcertKernelError(error) : persistFailed({ message: 'Failed to update concert' }),
       outcome: null
     };
-  }
-
-  const previousArtists = concertArtistsOrFallback(current);
-  if (!sameArtistSpellings(previousArtists, artists)) {
-    const junction = await replaceConcertArtists(client, data.id, artists);
-    if (junction.error) {
-      return failCreate(junction.error.ruleId, junction.error.message);
-    }
   }
 
   return {
