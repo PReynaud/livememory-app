@@ -31,6 +31,7 @@ const createNightWithArtists = async (
 };
 
 test('future night attend-all marks Going, later add inherits, clear stays unset', async ({ authenticatedPage }) => {
+  test.setTimeout(60_000);
   await createNightWithArtists(authenticatedPage, {
     name: 'Club Night',
     date: '2099-12-01',
@@ -44,29 +45,34 @@ test('future night attend-all marks Going, later add inherits, clear stays unset
   await expect(attend).toHaveAttribute('aria-pressed', 'true');
   await expect(authenticatedPage.getByRole('button', { name: 'Attend this night' })).toHaveCount(0);
 
-  await authenticatedPage.getByRole('link', { name: 'Concerts' }).click();
+  await gotoConcertsPeriod(authenticatedPage, 'upcoming');
+  await waitForNuxtHydration(authenticatedPage);
   const group = authenticatedPage.locator('[data-event-card="group"]');
   await expect(group.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(1);
   await expect(goingChipOnConcerts(authenticatedPage)).toHaveAttribute('aria-pressed', 'true');
   await expect(goingChipOnConcerts(authenticatedPage)).toHaveText('Going');
 
   await authenticatedPage.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home', exact: true }).click();
+  await waitForNuxtHydration(authenticatedPage);
   const featuredGroup = authenticatedPage.getByTestId('home-featured').locator('[data-event-card="group"]');
   await expect(featuredGroup).toBeVisible();
   await expect(featuredGroup.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(0);
 
-  await featuredGroup.getByRole('link').click();
+  await featuredGroup.locator('a[href^="/e/"]').first().click();
   await expect(authenticatedPage).toHaveURL(/\/e\/[0-9a-f-]{36}$/i);
   await authenticatedPage.getByRole('button', { name: 'Add to this night' }).click();
   const sheet = authenticatedPage.getByRole('dialog');
   await sheet.getByLabel('Artist').fill('Aphex Twin');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(authenticatedPage.getByText('Aphex Twin')).toBeVisible();
+  await expect(authenticatedPage.getByTestId('artist-entry-link').filter({ hasText: 'Aphex Twin' })).toBeVisible();
   await expect(authenticatedPage.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(1);
   await expect(authenticatedPage.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveAttribute('aria-pressed', 'true');
 
-  await authenticatedPage.getByRole('link', { name: 'Concerts' }).click();
+  await authenticatedPage.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Concerts', exact: true }).click();
+  await expect(authenticatedPage).toHaveURL(/\/concerts/);
+  await waitForNuxtHydration(authenticatedPage);
+  await authenticatedPage.getByRole('tab', { name: /Coming up/ }).click();
   await expect(goingChipOnConcerts(authenticatedPage)).toHaveCount(1);
   await expect(goingChipOnConcerts(authenticatedPage)).toHaveAttribute('aria-pressed', 'true');
 

@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures/auth.fixture';
 import { concertsRest } from './helpers/concert-rest';
 import { createE2EAccountForTest, deleteE2EAccountForTest } from './helpers/e2e-account';
+import { gotoConcertsPeriod } from './helpers/add-concert-sheet';
 import { addNightVenueRest, signInRest } from './helpers/owned-event-rest';
 import { waitForNuxtHydration } from './helpers/wait-for-hydration';
 import { placeNameKey } from '../../shared/domain/events';
@@ -96,6 +97,40 @@ test('opens artist from Event bill, shows attended co-artists, and opens the Eve
   await waitForNuxtHydration(authenticatedPage);
   await expect(authenticatedPage).toHaveURL(new RegExp(`/e/${eventId}`));
   await expect(authenticatedPage.getByRole('heading', { name: 'Artist Page Fest' })).toBeVisible();
+});
+
+test('opens artist from Concerts compact entry link', async ({ authenticatedPage, account }) => {
+  const session = await signInRest(account);
+  const events = await postJson<{ id: string }[]>(`${session.supabaseUrl}/rest/v1/events`, session.headers, {
+    kind: 'single_night',
+    name: 'Concerts Entry Night',
+    start_date: '2026-08-10',
+    end_date: '2026-08-10',
+    place: 'Berlin'
+  });
+  const eventId = events[0]?.id;
+  expect(eventId).toBeTruthy();
+  await addNightVenueRest(session.supabaseUrl, session.headers, eventId!);
+
+  const concerts = await postJson<{ id: string }[]>(concertsRest(session.supabaseUrl), session.headers, {
+    event_id: eventId,
+    artist: 'Justice',
+    date: '2026-08-10',
+    place: 'Berlin'
+  });
+  await setAttendance(session, concerts[0]!.id, 'attended');
+
+  await gotoConcertsPeriod(authenticatedPage, 'past');
+  await waitForNuxtHydration(authenticatedPage);
+
+  const compact = authenticatedPage.locator('[data-event-card="compact"]');
+  await expect(compact.getByTestId('artist-entry-link')).toContainText('Justice');
+  await compact.getByTestId('artist-entry-link').click();
+  await waitForNuxtHydration(authenticatedPage);
+
+  await expect(authenticatedPage).toHaveURL(new RegExp(`/artists/${placeNameKey('Justice')}`));
+  await expect(authenticatedPage.getByRole('heading', { level: 1, name: 'Justice' })).toBeVisible();
+  await expect(authenticatedPage.getByTestId('artist-page-count')).toHaveText('1 night attended');
 });
 
 test('shows empty history when opening a going-only artist and keeps Edit separate', async ({

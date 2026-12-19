@@ -3,7 +3,7 @@ import { computed, watch } from 'vue';
 import { definePageMeta, useHead, useRoute, useRouter } from '#imports';
 import { storeToRefs } from 'pinia';
 import { useArtistPageStore } from '@/stores/artist-page';
-import { artistPagePath } from '@/utils/artist-page';
+import { artistPagePath, normalizeArtistPageKey } from '@/utils/artist-page';
 import { formatCivilDate } from '@/utils/event-dates';
 
 definePageMeta({
@@ -13,11 +13,27 @@ definePageMeta({
 const route = useRoute();
 const router = useRouter();
 const artistPageStore = useArtistPageStore();
-const { page, loading, error } = storeToRefs(artistPageStore);
+const { page, key, loading, error } = storeToRefs(artistPageStore);
 
 const routeKey = computed(() => {
   const value = route.params.key;
   return typeof value === 'string' ? value : Array.isArray(value) ? value[0] ?? '' : '';
+});
+
+const normalizedRouteKey = computed(() => {
+  try {
+    return normalizeArtistPageKey(decodeURIComponent(routeKey.value));
+  } catch {
+    return normalizeArtistPageKey(routeKey.value);
+  }
+});
+
+const pageMatchesRoute = computed(() => {
+  return Boolean(
+    page.value
+    && page.value.key === normalizedRouteKey.value
+    && key.value === normalizedRouteKey.value
+  );
 });
 
 const attendedCountLabel = computed(() => {
@@ -33,16 +49,49 @@ const attendedCountLabel = computed(() => {
   return `${count} nights attended`;
 });
 
-const showSkeleton = computed(() => loading.value && !page.value && !error.value);
-const showError = computed(() => Boolean(error.value) && !loading.value);
-const showContent = computed(() => Boolean(page.value) && !showError.value);
+const showError = computed(() => Boolean(error.value) && !loading.value && !pageMatchesRoute.value);
+const showSkeleton = computed(() => {
+  if (showError.value) {
+    return false;
+  }
+
+  return loading.value || !pageMatchesRoute.value;
+});
+const showContent = computed(() => pageMatchesRoute.value && !loading.value && !error.value);
 
 useHead({
-  title: computed(() => page.value?.preferredName || 'Artist')
+  title: computed(() => (showContent.value && page.value?.preferredName) || 'Artist')
 });
 
+const hasInAppBack = () => {
+  if (!import.meta.client) {
+    return false;
+  }
+
+  const historyState = window.history.state as { back?: unknown } | null;
+  if (historyState?.back != null) {
+    return true;
+  }
+
+  const referrer = document.referrer;
+  if (!referrer) {
+    return false;
+  }
+
+  try {
+    const url = new URL(referrer);
+    if (url.origin !== window.location.origin) {
+      return false;
+    }
+
+    return /^\/(home|concerts|souvenirs|artists|e)(\/|$)/.test(url.pathname);
+  } catch {
+    return false;
+  }
+};
+
 const goBack = () => {
-  if (import.meta.client && window.history.length > 1) {
+  if (hasInAppBack()) {
     router.back();
     return;
   }
@@ -50,12 +99,8 @@ const goBack = () => {
   void router.push('/concerts');
 };
 
-const load = async (key: string) => {
-  await artistPageStore.load(key);
-};
-
-watch(routeKey, (key) => {
-  void load(key);
+watch(routeKey, (nextKey) => {
+  void artistPageStore.load(nextKey);
 }, { immediate: true });
 </script>
 

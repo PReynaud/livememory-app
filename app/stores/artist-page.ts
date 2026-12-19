@@ -30,6 +30,14 @@ const attendanceMap = (
   return map;
 };
 
+const decodeKey = (rawKey: string) => {
+  try {
+    return decodeURIComponent(rawKey);
+  } catch {
+    return rawKey;
+  }
+};
+
 export const useArtistPageStore = defineStore('artistPage', () => {
   const supabase = useSupabaseClient<Database>();
   const concertsClient = () => supabase as unknown as ConcertsClient;
@@ -39,27 +47,27 @@ export const useArtistPageStore = defineStore('artistPage', () => {
   const key = ref('');
   const loading = ref(false);
   const error = ref<string | null>(null);
+  let loadGeneration = 0;
 
   const load = async (rawKey: string) => {
+    const generation = ++loadGeneration;
     loading.value = true;
     error.value = null;
 
-    const normalized = normalizeArtistPageKey(
-      (() => {
-        try {
-          return decodeURIComponent(rawKey);
-        } catch {
-          return rawKey;
-        }
-      })()
-    );
+    const normalized = normalizeArtistPageKey(decodeKey(rawKey));
     key.value = normalized;
 
-    if (!normalized) {
+    if (page.value?.key !== normalized) {
       page.value = null;
-      error.value = 'Couldn\'t load.';
-      loading.value = false;
-      return { data: null, error: error.value };
+    }
+
+    if (!normalized) {
+      if (generation === loadGeneration) {
+        page.value = null;
+        error.value = 'Couldn\'t load.';
+        loading.value = false;
+      }
+      return { data: null, error: 'Couldn\'t load.' };
     }
 
     try {
@@ -67,6 +75,10 @@ export const useArtistPageStore = defineStore('artistPage', () => {
         listArtistJournalConcerts(concertsClient()),
         listMyAttendance(attendanceClient())
       ]);
+
+      if (generation !== loadGeneration) {
+        return { data: null, error: null };
+      }
 
       if (concertsResult.error) {
         page.value = null;
@@ -88,12 +100,18 @@ export const useArtistPageStore = defineStore('artistPage', () => {
       page.value = built;
       return { data: built, error: null };
     } catch (err: unknown) {
+      if (generation !== loadGeneration) {
+        return { data: null, error: null };
+      }
+
       const errorMessage = getErrorMessage(err, 'Couldn\'t load.');
       page.value = null;
       error.value = errorMessage;
       return { data: null, error: errorMessage };
     } finally {
-      loading.value = false;
+      if (generation === loadGeneration) {
+        loading.value = false;
+      }
     }
   };
 

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   artistPagePath,
   buildArtistPage,
@@ -8,8 +9,29 @@ import {
   type ArtistPageConcertInput
 } from '../../shared/domain/artist-page';
 import { placeNameKey } from '../../shared/domain/events';
+import { listArtistJournalConcerts } from '../../shared/domain/concerts';
+import { listMyAttendance } from '../../shared/domain/attendance';
+import { useArtistPageStore } from '../../app/stores/artist-page';
+
+vi.mock('../../shared/domain/concerts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../shared/domain/concerts')>();
+  return {
+    ...actual,
+    listArtistJournalConcerts: vi.fn()
+  };
+});
+
+vi.mock('../../shared/domain/attendance', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../shared/domain/attendance')>();
+  return {
+    ...actual,
+    listMyAttendance: vi.fn()
+  };
+});
 
 const read = (relative: string) => readFileSync(resolve(process.cwd(), relative), 'utf8');
+const listConcertsMock = vi.mocked(listArtistJournalConcerts);
+const listAttendanceMock = vi.mocked(listMyAttendance);
 
 const concert = (
   id: string,
@@ -106,6 +128,9 @@ describe('artist page route and entry wiring', () => {
     expect(page).toMatch(/middleware:\s*['"]auth['"]/);
     expect(page).toMatch(/data-testid="artist-page-enrichment"/);
     expect(page).toMatch(/aria-hidden="true"/);
+    expect(page).toMatch(/pageMatchesRoute/);
+    expect(page).toMatch(/showSkeleton/);
+    expect(page).toMatch(/hasInAppBack|history\.state|document\.referrer/);
     expect(page).not.toMatch(/Biography|Coming soon|Image unavailable|Discover this artist/i);
     expect(page).toMatch(/No attended nights yet\./);
     expect(page).toMatch(/0 nights attended/);
@@ -116,12 +141,143 @@ describe('artist page route and entry wiring', () => {
     expect(read('app/utils/surface-name.ts')).toMatch(/\/artists/);
     expect(read('app/utils/artist-page.ts')).toMatch(/artistPagePath/);
     expect(read('app/components/AppEventCard.vue')).toMatch(/@\/utils\/artist-page/);
+    expect(read('app/components/AppEventCard.vue')).toMatch(/Open event/);
     expect(read('app/pages/e/[id].vue')).toMatch(/@\/utils\/artist-page/);
     expect(read('app/pages/e/[id].vue')).toMatch(/data-testid="event-row-edit"/);
     expect(read('app/pages/souvenirs/returning.vue')).toMatch(/@\/utils\/artist-page/);
     expect(read('app/stores/artist-page.ts')).toMatch(/listArtistJournalConcerts/);
     expect(read('app/stores/artist-page.ts')).toMatch(/listMyAttendance/);
+    expect(read('app/stores/artist-page.ts')).toMatch(/loadGeneration/);
     expect(read('app/stores/artist-page.ts')).not.toMatch(/enrichment.*fetch|fetchEnrichment/i);
     expect(read('shared/domain/concerts.ts')).toMatch(/listArtistJournalConcerts/);
+  });
+});
+
+describe('useArtistPageStore', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    listConcertsMock.mockReset();
+    listAttendanceMock.mockReset();
+  });
+
+  it('loads a built page, keeps enrichment null, and clears loading in finally', async () => {
+    listConcertsMock.mockResolvedValue({
+      data: [{
+        id: 'c1',
+        event_id: 'e1',
+        artist: 'Air',
+        date: '2026-07-11',
+        place: 'Clisson'
+      }],
+      error: null
+    });
+    listAttendanceMock.mockResolvedValue({
+      data: [{ id: 'a1', user_id: 'u1', concert_id: 'c1', status: 'attended' }],
+      error: null
+    });
+
+    const store = useArtistPageStore();
+    const pending = store.load('Air');
+    expect(store.loading).toBe(true);
+    expect(store.page).toBeNull();
+
+    const result = await pending;
+    expect(result.error).toBeNull();
+    expect(store.loading).toBe(false);
+    expect(store.key).toBe('air');
+    expect(store.page?.preferredName).toBe('Air');
+    expect(store.page?.attendedCount).toBe(1);
+    expect(store.page?.enrichment).toEqual({
+      imageUrl: null,
+      description: null,
+      genre: null
+    });
+    expect(listConcertsMock).toHaveBeenCalledTimes(1);
+    expect(listAttendanceMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns load failures and supports retry after clearing the page', async () => {
+    listConcertsMock.mockResolvedValue({
+      data: null,
+      error: { ruleId: 'list_failed', message: 'Concert list failed' }
+    });
+    listAttendanceMock.mockResolvedValue({ data: [], error: null });
+
+    const store = useArtistPageStore();
+    const failed = await store.load('Air');
+    expect(failed.error).toBe('Concert list failed');
+    expect(store.error).toBe('Concert list failed');
+    expect(store.page).toBeNull();
+    expect(store.loading).toBe(false);
+
+    listConcertsMock.mockResolvedValue({
+      data: [{
+        id: 'c1',
+        event_id: 'e1',
+        artist: 'Air',
+        date: '2026-07-11',
+        place: 'Clisson'
+      }],
+      error: null
+    });
+    listAttendanceMock.mockResolvedValue({
+      data: [{ id: 'a1', user_id: 'u1', concert_id: 'c1', status: 'attended' }],
+      error: null
+    });
+
+    const retried = await store.retry();
+    expect(retried.error).toBeNull();
+    expect(store.page?.preferredName).toBe('Air');
+    expect(store.error).toBeNull();
+  });
+
+  it('ignores a stale slower load when the key changes', async () => {
+    let resolveAir: ((value: Awaited<ReturnType<typeof listArtistJournalConcerts>>) => void) | undefined;
+    const airConcerts = new Promise<Awaited<ReturnType<typeof listArtistJournalConcerts>>>((resolve) => {
+      resolveAir = resolve;
+    });
+
+    listConcertsMock
+      .mockImplementationOnce(() => airConcerts)
+      .mockResolvedValueOnce({
+        data: [{
+          id: 'j1',
+          event_id: 'e2',
+          artist: 'Justice',
+          date: '2026-07-12',
+          place: 'Paris'
+        }],
+        error: null
+      });
+    listAttendanceMock.mockResolvedValue({
+      data: [
+        { id: 'a1', user_id: 'u1', concert_id: 'c1', status: 'attended' },
+        { id: 'a2', user_id: 'u1', concert_id: 'j1', status: 'attended' }
+      ],
+      error: null
+    });
+
+    const store = useArtistPageStore();
+    const first = store.load('Air');
+    const second = store.load('Justice');
+    const secondResult = await second;
+    expect(secondResult.error).toBeNull();
+    expect(store.page?.preferredName).toBe('Justice');
+    expect(store.key).toBe('justice');
+
+    resolveAir?.({
+      data: [{
+        id: 'c1',
+        event_id: 'e1',
+        artist: 'Air',
+        date: '2026-07-11',
+        place: 'Clisson'
+      }],
+      error: null
+    });
+    await first;
+    expect(store.page?.preferredName).toBe('Justice');
+    expect(store.key).toBe('justice');
+    expect(store.loading).toBe(false);
   });
 });

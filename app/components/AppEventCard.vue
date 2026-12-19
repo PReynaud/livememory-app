@@ -216,6 +216,7 @@ const eventPath = computed(() => `/e/${props.event.id}`);
             <NuxtLink
               :to="eventPath"
               class="block space-y-1"
+              :aria-label="`Open event, ${event.name}`"
             >
               <p
                 v-if="compactMeta"
@@ -235,6 +236,12 @@ const eventPath = computed(() => `/e/${props.event.id}`);
                 class="text-[13px] text-muted"
               >
                 {{ event.name }}
+              </p>
+              <p
+                v-else-if="!compactMeta"
+                class="text-[13px] text-muted"
+              >
+                Open event
               </p>
             </NuxtLink>
           </div>
