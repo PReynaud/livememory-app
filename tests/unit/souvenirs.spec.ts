@@ -25,7 +25,8 @@ describe('place gazetteer', () => {
     expect(resolvePlace('Londres')?.label).toBe('United Kingdom');
     expect(resolvePlace('Not A Real City XYZ')).toBeNull();
     expect(resolvePlace('Montréal')).toBeNull();
-    expect(resolvePlace('Compton Martin')).toBeNull();
+    expect(resolvePlace('Compton Martin')?.label).toBe('United Kingdom');
+    expect(resolvePlace('Compton Martin')?.latitude).toBe(resolvePlace('London')?.latitude);
     expect(resolvePlace('   ')).toBeNull();
   });
 });
@@ -65,6 +66,12 @@ describe('buildSouvenirPage', () => {
     expect(loire?.count).toBe(3);
     expect(lyon?.count).toBe(2);
     expect(britain?.count).toBe(1);
+    const withFestival = buildSouvenirPage([
+      ...concerts,
+      concert('12', 'ArcTanGent Act', '2026-08-20', 'Compton Martin')
+    ], { range: 'year', today: TODAY });
+    expect(withFestival.bubbles.find(bubble => bubble.label === 'United Kingdom')?.count).toBe(2);
+    expect(withFestival.unresolved).toEqual(['Not A Real City XYZ']);
     expect(page.unresolved).toEqual(['Not A Real City XYZ']);
     expect(page.bubbles.some(bubble => bubble.label === 'Not A Real City XYZ')).toBe(false);
   });
@@ -85,11 +92,11 @@ describe('buildSouvenirPage', () => {
       concert('e', 'Five', '2026-09-04', 'Nantes')
     ], { range: 'year', today: TODAY });
 
-    expect(page.months).toHaveLength(12);
-    expect(page.months.find(month => month.key === '2026-05')).toMatchObject({ label: 'May', count: 2 });
-    expect(page.months.find(month => month.key === '2026-06')?.count).toBe(2);
-    expect(page.months.find(month => month.key === '2026-09')?.count).toBe(1);
-    expect(page.months.find(month => month.key === '2026-01')?.count).toBe(0);
+    expect(page.bars).toHaveLength(12);
+    expect(page.bars.find(bar => bar.key === '2026-05')).toMatchObject({ label: 'May', count: 2 });
+    expect(page.bars.find(bar => bar.key === '2026-06')?.count).toBe(2);
+    expect(page.bars.find(bar => bar.key === '2026-09')?.count).toBe(1);
+    expect(page.bars.find(bar => bar.key === '2026-01')?.count).toBe(0);
     expect(page).not.toHaveProperty('quietStretch');
     expect(page).not.toHaveProperty('busiestMonth');
 
@@ -100,9 +107,10 @@ describe('buildSouvenirPage', () => {
       concert('new-3', 'New', '2026-02-04', 'Paris'),
       concert('new-4', 'New', '2026-02-05', 'Paris')
     ], { range: 'all', today: TODAY });
-    expect(all.months[0]).toMatchObject({ key: '2025-11', yearLabel: '2025', count: 1 });
-    expect(all.months.at(-1)).toMatchObject({ key: '2026-02', count: 4 });
-    expect(all.months.find(month => month.key === '2026-01')).toMatchObject({ yearLabel: '2026', count: 0 });
+    expect(all.bars).toEqual([
+      { key: '2025', label: '2025', count: 1 },
+      { key: '2026', label: '2026', count: 4 }
+    ]);
   });
 
   it('lists artists seen at least twice, capped, with the most frequent spelling', () => {
@@ -116,10 +124,15 @@ describe('buildSouvenirPage', () => {
       ])
     ];
     const page = buildSouvenirPage(repeats, { range: 'year', today: TODAY });
-    expect(page.returning[0]).toEqual({ name: 'Phoenix', count: 3 });
-    expect(page.returning).toHaveLength(5);
-    expect(page.returningMore).toBe(1);
-    expect(page.returning.map(artist => artist.name)).not.toContain('E');
+    expect(page.returning[0]).toMatchObject({ key: 'phoenix', name: 'Phoenix', count: 3 });
+    expect(page.returning[0]?.sightings).toEqual([
+      { date: '2026-01-02', place: 'Lyon' },
+      { date: '2026-02-02', place: 'Lyon' },
+      { date: '2026-03-02', place: 'Lyon' }
+    ]);
+    expect(page.returning).toHaveLength(6);
+    expect(page.returning.map(artist => artist.name).slice(0, 5)).not.toContain('E');
+    expect(page.returning.map(artist => artist.name)).toContain('E');
   });
 
   it('leaves the home souvenir counts on attended concerts and upcoming events', () => {
@@ -143,7 +156,7 @@ describe('buildSouvenirPage', () => {
 
 describe('Your souvenirs surfaces', () => {
   it('keeps the glass nav and gates lists and the map on five shows', () => {
-    const page = read('app/pages/souvenirs.vue');
+    const page = read('app/pages/souvenirs/index.vue');
     const nav = read('app/components/AppGlassNav.vue');
     const store = read('app/stores/events.ts');
     const shell = read('app/app.vue');
@@ -154,20 +167,40 @@ describe('Your souvenirs surfaces', () => {
     expect(page).toMatch(/Artists/);
     expect(page).toMatch(/Cities/);
     expect(page).toMatch(/You went back/);
+    expect(page).toMatch(/See more/);
+    expect(page).toMatch(/\/souvenirs\/returning/);
+    expect(page).toMatch(/Where you went/);
+    expect(page).toMatch(/Concerts by month/);
+    expect(page).toMatch(/Concerts by year/);
     expect(page).toMatch(/v-if="souvenir\.detailed"/);
-    expect(page).toMatch(/souvenir-map|AppSouvenirMap/);
+    expect(page).toMatch(/AppSouvenirMap/);
+    expect(page).toMatch(/AppSouvenirChart/);
     expect(page).toMatch(/No region for/);
     expect(page).toMatch(/souvenir-busiest/);
-    expect(page).toMatch(/souvenir-month/);
+    expect(page).toMatch(/slice\(0, SOUVENIR_RETURNING_LIMIT\)/);
     expect(page).toMatch(/loadSouvenirConcerts/);
+    expect(page).not.toMatch(/and \{\{ souvenir\.returningMore \}\}|souvenir-month|map-land/);
     expect(page).not.toMatch(/Longest quiet stretch|souvenir-quiet|Busiest month/);
     expect(page).not.toMatch(/New to you|Cities you returned/i);
 
     const map = read('app/components/AppSouvenirMap.vue');
     const mapTemplate = map.slice(map.indexOf('<template>'));
-    expect(map).toMatch(/map-land/);
+    expect(map).toMatch(/maplibre-gl/);
+    expect(map).toMatch(/dark-matter-gl-style/);
+    expect(map).toMatch(/NavigationControl/);
+    expect(map).toMatch(/scrollZoom: false/);
     expect(mapTemplate).not.toMatch(/\{\{\s*bubble\.label/);
-    expect(mapTemplate).not.toMatch(/\{\{\s*line/);
+    expect(mapTemplate).not.toMatch(/bubble\.count/);
+
+    const chart = read('app/components/AppSouvenirChart.vue');
+    expect(chart).toMatch(/chart\.js/);
+    expect(chart).toMatch(/type: 'bar'/);
+
+    const returning = read('app/pages/souvenirs/returning.vue');
+    expect(returning).toMatch(/souvenir-returning-all/);
+    expect(returning).toMatch(/artist\.key/);
+    expect(returning).toMatch(/artist\.count/);
+    expect(returning).not.toMatch(/\/souvenirs\/artists/);
 
     expect(nav).toMatch(/Home/);
     expect(nav).toMatch(/to: '\/souvenirs', label: 'Souvenirs'/);

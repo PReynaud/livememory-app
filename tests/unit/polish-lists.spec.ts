@@ -13,6 +13,7 @@ describe('surface names', () => {
     expect(surfaceNameForRoute('/concerts')).toBe('Concerts');
     expect(surfaceNameForRoute('/profile')).toBe('Profile');
     expect(surfaceNameForRoute('/souvenirs')).toBe('Your souvenirs');
+    expect(surfaceNameForRoute('/souvenirs/returning')).toBe('You went back');
     expect(surfaceNameForRoute('/e/abc', 'Rock Week')).toBe('Event: Rock Week');
     expect(surfaceNameForRoute('/e/abc')).toBe('');
     expect(surfaceNameForRoute('/u/pierre')).toBe('Shared list for pierre');
