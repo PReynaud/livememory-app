@@ -242,13 +242,13 @@ test('uses compact artist anatomy for one Concert and grouped Event name for two
   const group = featured.locator('[data-event-card="group"][data-featured="true"]');
 
   await expect(compact).toBeVisible();
-  await expect(compact.getByRole('link')).toContainText('Justice');
+  await expect(compact.getByTestId('artist-entry-link')).toContainText('Justice');
   await expect(compact.getByText('Club Night')).toBeVisible();
 
   await expect(group).toBeVisible();
-  await expect(group.getByRole('link')).toContainText('Rock Week');
-  await expect(group.getByText('Fontaines D.C.')).toBeVisible();
-  await expect(group.getByText('LCD Soundsystem')).toBeVisible();
+  await expect(group.getByRole('link').filter({ hasText: 'Rock Week' })).toBeVisible();
+  await expect(group.getByTestId('artist-entry-link').filter({ hasText: 'Fontaines D.C.' })).toBeVisible();
+  await expect(group.getByTestId('artist-entry-link').filter({ hasText: 'LCD Soundsystem' })).toBeVisible();
   await expect(featured.getByRole('button', { name: /Mark as going|Mark as attended/ })).toHaveCount(0);
   await expect(featured.getByText(/Going/)).toHaveCount(0);
   await expect(authenticatedPage.getByText(/are waiting\.|is waiting\./)).toHaveCount(0);
@@ -264,7 +264,7 @@ test('uses compact artist anatomy for one Concert and grouped Event name for two
   await expect(group.getByText('21:30')).toBeVisible();
   await expect(authenticatedPage.getByText('Your journal')).toHaveCount(0);
 
-  await compact.getByRole('link').click();
+  await compact.locator('a[href^="/e/"]').first().click();
   await expect(authenticatedPage).toHaveURL(new RegExp(`/e/${nightId}$`));
 });
 
@@ -281,7 +281,7 @@ test('shows one date on a featured night: the badge with its time, no day header
   await reloadHome(authenticatedPage);
 
   const hero = authenticatedPage.getByTestId('home-featured').locator('[data-variant="hero"]');
-  await expect(hero.getByRole('link')).toContainText('Metal Night');
+  await expect(hero.getByRole('link').filter({ hasText: 'Metal Night' })).toBeVisible();
   await expect(hero.locator('.lm-date-stack')).toBeVisible();
   await expect(hero.getByTestId('event-card-time')).toHaveText('19:00');
   await expect(hero.getByTestId('event-card-meta')).toHaveText('E2E Hall, Paris');
@@ -369,10 +369,10 @@ test('hides Last night until an attended Concert exists, then shows a compact Ev
   await expect(lastNight.getByRole('heading', { name: 'Last night' })).toBeVisible();
   const compact = lastNight.locator('[data-event-card="compact"][data-featured="false"]');
   await expect(compact).toBeVisible();
-  await expect(compact.getByRole('link')).toContainText('Fontaines D.C.');
+  await expect(compact.getByTestId('artist-entry-link')).toContainText('Fontaines D.C.');
   await expect(compact.getByText('Archive Night')).toBeVisible();
 
-  await compact.getByRole('link').click();
+  await compact.locator('a[href^="/e/"]').first().click();
   await expect(authenticatedPage).toHaveURL(new RegExp(`/e/${nightId}$`));
   await expect(authenticatedPage.getByRole('heading', { name: 'Archive Night' })).toBeVisible();
 });
@@ -414,9 +414,9 @@ test('shows a grouped Last night card for the whole festival Bill', async ({
   const lastNight = authenticatedPage.getByTestId('home-last-night');
   const group = lastNight.locator('[data-event-card="group"][data-featured="false"]');
   await expect(group).toBeVisible();
-  await expect(group.getByRole('link')).toContainText('Archive Week');
-  await expect(group.getByText('The Last Dinner Party')).toBeVisible();
-  await expect(group.getByText('LCD Soundsystem')).toBeVisible();
+  await expect(group.getByRole('link').filter({ hasText: 'Archive Week' })).toBeVisible();
+  await expect(group.getByTestId('artist-entry-link').filter({ hasText: 'The Last Dinner Party' })).toBeVisible();
+  await expect(group.getByTestId('artist-entry-link').filter({ hasText: 'LCD Soundsystem' })).toBeVisible();
   await expect(authenticatedPage.getByTestId('home-featured-empty')).toBeVisible();
 });
 
@@ -484,7 +484,7 @@ test('leads Home with a hero that fits a long artist name and keeps the site wav
   const featured = authenticatedPage.getByTestId('home-featured');
   const hero = featured.locator('[data-variant="hero"]');
   await expect(hero).toHaveCount(1);
-  await expect(hero.getByRole('link')).toContainText(longArtist);
+  await expect(hero.getByTestId('artist-entry-link')).toContainText(longArtist);
   await expect(featured.locator('[data-variant="default"]')).toContainText('Second Night');
   await expect(hero.locator('.lm-date-stack')).toBeVisible();
   await expect(authenticatedPage.getByTestId('sound-wave')).toBeVisible();
@@ -496,5 +496,5 @@ test('leads Home with a hero that fits a long artist name and keeps the site wav
 
   await authenticatedPage.emulateMedia({ reducedMotion: 'reduce' });
   await expect(authenticatedPage.getByTestId('sound-wave')).toBeVisible();
-  await expect(hero.getByRole('link')).toContainText(longArtist);
+  await expect(hero.getByTestId('artist-entry-link')).toContainText(longArtist);
 });

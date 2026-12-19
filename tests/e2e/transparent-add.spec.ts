@@ -20,7 +20,7 @@ test('logs a past one-performer show from nav Add without picking an Event', asy
 
   const compact = authenticatedPage.locator('[data-event-card="compact"]');
   await expect(compact).toBeVisible();
-  await expect(compact.getByRole('link')).toContainText('Justice');
+  await expect(compact.getByTestId('artist-entry-link')).toContainText('Justice');
   await expect(compact.getByTestId('event-card-meta')).toHaveText('Berghain, Berlin · 20:15');
   await expect(compact.getByTestId('event-card-date')).toHaveText('10/08/2026');
   await expect(compact.getByText('Concerts on 10/08/2026 at Berghain, Berlin')).toBeVisible();
@@ -30,7 +30,7 @@ test('logs a past one-performer show from nav Add without picking an Event', asy
   const eye = compact.getByRole('button', { name: 'Seen: Justice' });
   await expect(eye).toHaveAttribute('aria-pressed', 'true');
   await expect(eye).toBeEnabled();
-  const eventHref = await compact.getByRole('link').getAttribute('href');
+  const eventHref = await compact.locator('a[href^="/e/"]').first().getAttribute('href');
 
   await eye.click();
   await expect(authenticatedPage).toHaveURL(/\/concerts/);
@@ -61,7 +61,7 @@ test('defaults future transparent Attendance to Going and groups after a second 
   await expect(compact.getByRole('button', { name: 'Mark as going' })).toHaveAttribute('aria-pressed', 'true');
   await expect(compact.getByRole('button', { name: 'Mark as going' })).toHaveText('Going');
 
-  await compact.getByRole('link').click();
+  await compact.locator('a[href^="/e/"]').first().click();
   await expect(authenticatedPage).toHaveURL(/\/e\/[0-9a-f-]{36}$/i);
   await authenticatedPage.getByRole('button', { name: 'Add to this night' }).click();
   const again = authenticatedPage.getByRole('dialog');
@@ -69,8 +69,8 @@ test('defaults future transparent Attendance to Going and groups after a second 
   await again.getByRole('button', { name: 'Save' }).click();
   await expect(authenticatedPage.getByText('Concert added.', { exact: true })).toBeVisible();
 
-  await expect(authenticatedPage.getByText('Fontaines D.C.')).toBeVisible();
-  await expect(authenticatedPage.getByText('Local Band')).toBeVisible();
+  await expect(authenticatedPage.getByTestId('artist-entry-link').filter({ hasText: 'Fontaines D.C.' })).toBeVisible();
+  await expect(authenticatedPage.getByTestId('artist-entry-link').filter({ hasText: 'Local Band' })).toBeVisible();
   await expect(authenticatedPage.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(1);
   await expect(authenticatedPage.getByRole('button', { name: 'Attend this night' })).toHaveCount(0);
 

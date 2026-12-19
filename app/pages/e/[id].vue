@@ -16,6 +16,7 @@ import {
   groupConcertsByDate,
   shouldShowDayHeaders
 } from '@/utils/concert-groups';
+import { artistPagePath } from '@/utils/artist-page';
 
 definePageMeta({
   middleware: 'auth'
@@ -389,16 +390,15 @@ const leaveThisEvent = async () => {
                   :key="concert.id"
                   class="lm-concert-row"
                 >
-                  <button
-                    v-if="isOwner"
-                    type="button"
-                    class="concert-main min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left text-inherit"
-                    :aria-label="`Edit ${concert.artist}`"
-                    @click="openEditSheet(concert)"
-                  >
-                    <p class="text-base font-semibold leading-snug">
+                  <div class="concert-main min-w-0 flex-1">
+                    <NuxtLink
+                      :to="artistPagePath(concert.artist)"
+                      class="inline-flex min-h-11 items-center text-base font-semibold leading-snug underline-offset-2 hover:underline"
+                      :aria-label="`View ${concert.artist}`"
+                      data-testid="artist-entry-link"
+                    >
                       {{ concert.artist }}
-                    </p>
+                    </NuxtLink>
                     <p
                       v-if="concertMeta(concert)"
                       class="mt-0.5 text-[13px] leading-snug text-muted"
@@ -412,20 +412,16 @@ const leaveThisEvent = async () => {
                     >
                       {{ concert.notes }}
                     </p>
-                  </button>
-                  <div
-                    v-else
-                    class="min-w-0 flex-1"
-                  >
-                    <p class="text-base font-semibold leading-snug">
-                      {{ concert.artist }}
-                    </p>
-                    <p
-                      v-if="concertMeta(concert)"
-                      class="mt-0.5 text-[13px] leading-snug text-muted"
+                    <button
+                      v-if="isOwner"
+                      type="button"
+                      class="mt-1 inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-[13px] font-medium text-muted underline-offset-2 hover:underline"
+                      :aria-label="`Edit ${concert.artist}`"
+                      data-testid="event-row-edit"
+                      @click="openEditSheet(concert)"
                     >
-                      {{ concertMeta(concert) }}
-                    </p>
+                      Edit
+                    </button>
                   </div>
                   <AppSeenToggle
                     v-if="eventsStore.concertIsPast(concert)"
