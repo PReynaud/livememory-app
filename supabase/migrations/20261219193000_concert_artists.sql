@@ -77,8 +77,11 @@ create policy "Authenticated users can delete concert artists on owned concerts"
     )
   );
 
--- Identity key column + unique index rebuild before DML that would leave
--- pending trigger events (SQLSTATE 55006 on hosted rows).
+-- Identity key column + unique index rebuild. Drop the old concerts catalog
+-- trigger before updating rows so pending trigger events do not block
+-- ALTER … SET NOT NULL (SQLSTATE 55006 on hosted / existing-row checks).
+drop trigger if exists concerts_catalog_remember_names on public.concerts;
+
 alter table public.concerts
   add column artist_identity_key text;
 
@@ -108,6 +111,8 @@ update public.concerts
 set artist_identity_key = lower(btrim(artist))
 where artist_identity_key is null
   and char_length(btrim(artist)) > 0;
+
+set constraints all immediate;
 
 alter table public.concerts
   alter column artist_identity_key set not null;
@@ -170,8 +175,6 @@ create trigger concerts_ensure_singleton_artist_row
 revoke execute on function public.concerts_ensure_singleton_artist_row() from public, anon, authenticated;
 
 -- Catalog remembers each named artist from the junction (AD-MA-3).
-drop trigger if exists concerts_catalog_remember_names on public.concerts;
-
 create or replace function public.catalog_remember_artist_name()
 returns trigger
 language plpgsql

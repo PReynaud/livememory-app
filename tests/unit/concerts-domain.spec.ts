@@ -764,6 +764,9 @@ describe('concerts migration kernel', () => {
     expect(sql).not.toMatch(/split_part|regexp_split|string_to_array/);
     expect(sql).toMatch(/concert_artists_catalog_remember_names/);
     expect(sql).toMatch(/position\(E'\\x1f'/);
+    expect(sql.indexOf('drop trigger if exists concerts_catalog_remember_names'))
+      .toBeLessThan(sql.indexOf('alter column artist_identity_key set not null'));
+    expect(sql).toMatch(/set constraints all immediate/);
   });
 
   it('skips ensure-singleton catalog path for multi-name identity keys', () => {
