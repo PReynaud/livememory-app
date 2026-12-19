@@ -17,6 +17,8 @@ describe('surface names', () => {
     expect(surfaceNameForRoute('/e/abc', 'Rock Week')).toBe('Event: Rock Week');
     expect(surfaceNameForRoute('/e/abc')).toBe('');
     expect(surfaceNameForRoute('/u/pierre')).toBe('Shared list for pierre');
+    expect(surfaceNameForRoute('/artists/phoenix', null, 'Phoenix')).toBe('Phoenix');
+    expect(surfaceNameForRoute('/artists/phoenix')).toBe('Artist');
   });
 });
 

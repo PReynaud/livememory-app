@@ -1500,6 +1500,14 @@ export type SouvenirConcertRow = {
   place: string;
 };
 
+export type ArtistJournalConcertRow = {
+  id: string;
+  event_id: string;
+  artist: string;
+  date: string;
+  place: string;
+};
+
 export const listSouvenirConcerts = async (
   client: ConcertsClient
 ): Promise<DomainResult<SouvenirConcertRow[]>> => {
@@ -1520,6 +1528,33 @@ export const listSouvenirConcerts = async (
 
   return ok((data ?? []).map(row => ({
     id: row.id,
+    artist: row.artist,
+    date: row.date,
+    place: row.place
+  })));
+};
+
+export const listArtistJournalConcerts = async (
+  client: ConcertsClient
+): Promise<DomainResult<ArtistJournalConcertRow[]>> => {
+  const { data, error } = await client
+    .from('concerts')
+    .select('id, event_id, artist, date, place')
+    .order('date', { ascending: true });
+
+  if (error) {
+    return {
+      data: null,
+      error: {
+        ruleId: 'list_failed',
+        message: error.message
+      }
+    };
+  }
+
+  return ok((data ?? []).map(row => ({
+    id: row.id,
+    event_id: row.event_id,
     artist: row.artist,
     date: row.date,
     place: row.place

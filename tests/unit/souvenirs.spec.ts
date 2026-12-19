@@ -206,7 +206,7 @@ describe('Your souvenirs surfaces', () => {
     expect(nav).toMatch(/to: '\/souvenirs', label: 'Souvenirs'/);
     expect(nav).toMatch(/Concerts/);
     expect(nav).toMatch(/Profile/);
-    expect(shell).toMatch(/home\|concerts\|profile\|souvenirs\|e/);
+    expect(shell).toMatch(/home\|concerts\|profile\|souvenirs\|artists\|e/);
 
     expect(store).toMatch(/listSouvenirConcerts/);
     expect(store).toMatch(/souvenirStats/);

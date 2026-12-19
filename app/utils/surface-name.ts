@@ -1,4 +1,8 @@
-export const surfaceNameForRoute = (path: string, eventName?: string | null): string => {
+export const surfaceNameForRoute = (
+  path: string,
+  eventName?: string | null,
+  artistName?: string | null
+): string => {
   if (path === '/home' || path.startsWith('/home/')) {
     return 'Home';
   }
@@ -17,6 +21,11 @@ export const surfaceNameForRoute = (path: string, eventName?: string | null): st
 
   if (path === '/souvenirs' || path.startsWith('/souvenirs/')) {
     return 'Your souvenirs';
+  }
+
+  if (path === '/artists' || path.startsWith('/artists/')) {
+    const name = (artistName ?? '').trim();
+    return name || 'Artist';
   }
 
   if (path.startsWith('/e/')) {

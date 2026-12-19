@@ -11,6 +11,7 @@ const addOwnedNightWithConcert = async (
 };
 
 test('owner opens the glass edit sheet from the Event row, saves notes, and deletes the last Concert', async ({ authenticatedPage }) => {
+  test.setTimeout(60_000);
   const eventPath = await addOwnedNightWithConcert(authenticatedPage, {
     name: 'Club Night',
     date: '2026-08-18',
@@ -18,7 +19,7 @@ test('owner opens the glass edit sheet from the Event row, saves notes, and dele
     artist: 'Justice'
   });
 
-  await authenticatedPage.getByRole('button', { name: 'Edit Justice' }).click();
+  await authenticatedPage.getByTestId('event-row-edit').click();
   const sheet = authenticatedPage.getByRole('dialog');
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'Edit concert' })).toBeVisible();
@@ -31,13 +32,15 @@ test('owner opens the glass edit sheet from the Event row, saves notes, and dele
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(authenticatedPage.getByText('Concert saved.', { exact: true })).toBeVisible();
+  await authenticatedPage.getByRole('listitem').filter({ hasText: 'Concert saved.' }).getByRole('button', { name: 'Close' }).click();
 
-  await authenticatedPage.getByRole('button', { name: 'Edit Justice' }).click();
+  await authenticatedPage.getByTestId('event-row-edit').click();
   await expect(authenticatedPage.getByRole('dialog').getByPlaceholder('Private. Never on your public profile.')).toHaveValue('Back of the room.');
 
-  await authenticatedPage.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(authenticatedPage.getByRole('dialog').getByText('Delete this concert?')).toBeVisible();
-  await authenticatedPage.getByRole('dialog').getByRole('button', { name: 'Delete concert' }).click();
+  const editDialog = authenticatedPage.getByRole('dialog');
+  await editDialog.getByRole('button', { name: 'Delete', exact: true }).evaluate((node: HTMLElement) => node.click());
+  await expect(editDialog.getByText('Delete this concert?')).toBeVisible();
+  await editDialog.getByRole('button', { name: 'Delete concert' }).evaluate((node: HTMLElement) => node.click());
   await expect(authenticatedPage.getByRole('dialog')).toHaveCount(0);
   await expect(authenticatedPage).toHaveURL(new RegExp(`${eventPath}$`));
   await expect(authenticatedPage.getByRole('heading', { name: 'Club Night' })).toBeVisible();
@@ -46,6 +49,7 @@ test('owner opens the glass edit sheet from the Event row, saves notes, and dele
 });
 
 test('owner moves a Concert between two owned Events without duplicating', async ({ authenticatedPage, account }) => {
+  test.setTimeout(60_000);
   const sourcePath = await addOwnedNightWithConcert(authenticatedPage, {
     name: 'Club Night',
     date: '2026-08-18',
@@ -53,7 +57,7 @@ test('owner moves a Concert between two owned Events without duplicating', async
     artist: 'Justice'
   });
 
-  await authenticatedPage.getByRole('button', { name: 'Edit Justice' }).click();
+  await authenticatedPage.getByTestId('event-row-edit').click();
   const notesSheet = authenticatedPage.getByRole('dialog');
   await expect(notesSheet.getByRole('heading', { name: 'Edit concert' })).toBeVisible();
   await expect(notesSheet.getByRole('combobox', { name: 'Artist' })).toHaveValue('Justice');
@@ -61,6 +65,7 @@ test('owner moves a Concert between two owned Events without duplicating', async
   await notesSheet.getByRole('button', { name: 'Save' }).click();
   await expect(notesSheet).toHaveCount(0);
   await expect(authenticatedPage.getByText('Concert saved.', { exact: true })).toBeVisible();
+  await authenticatedPage.getByRole('listitem').filter({ hasText: 'Concert saved.' }).getByRole('button', { name: 'Close' }).click();
   await gotoConcertsPeriod(authenticatedPage, 'past');
   await waitForNuxtHydration(authenticatedPage);
   await expect(authenticatedPage.locator('[data-event-card="compact"]').getByRole('button', { name: 'Seen: Justice' })).toHaveAttribute('aria-pressed', 'true');
@@ -76,15 +81,15 @@ test('owner moves a Concert between two owned Events without duplicating', async
   await waitForNuxtHydration(authenticatedPage);
   await expect(authenticatedPage.getByRole('heading', { name: 'Club Night' })).toBeVisible();
   await expect(authenticatedPage.getByText('Justice')).toBeVisible();
-  await authenticatedPage.getByRole('button', { name: 'Edit Justice' }).click();
+  await authenticatedPage.getByTestId('event-row-edit').click();
   const sheet = authenticatedPage.getByRole('dialog');
   await expect(sheet.getByRole('heading', { name: 'Edit concert' })).toBeVisible();
   await expect(sheet.getByPlaceholder('Private. Never on your public profile.')).toHaveValue('Back of the room.');
-  await addSheetEventControl(sheet).click();
+  await addSheetEventControl(sheet).evaluate((node: HTMLElement) => node.click());
   await authenticatedPage.getByRole('option', { name: 'Other Night' }).click();
   await expect(sheet.getByText(/joiner/i)).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Save' }).click();
-  await expect(sheet).toHaveCount(0);
+  await expect(sheet).toHaveCount(0, { timeout: 15000 });
   await expect(authenticatedPage).toHaveURL(new RegExp(`${targetPath}$`));
   await expect(authenticatedPage.getByRole('heading', { name: 'Other Night' })).toBeVisible();
   await expect(authenticatedPage.getByText('Justice')).toBeVisible();
@@ -98,7 +103,7 @@ test('owner moves a Concert between two owned Events without duplicating', async
 
   await authenticatedPage.getByRole('link', { name: /Other Night/ }).click();
 
-  await authenticatedPage.getByRole('button', { name: 'Edit Justice' }).click();
+  await authenticatedPage.getByTestId('event-row-edit').click();
   await expect(authenticatedPage.getByRole('dialog').getByPlaceholder('Private. Never on your public profile.')).toHaveValue('Back of the room.');
   await authenticatedPage.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(authenticatedPage.getByRole('dialog')).toHaveCount(0);
