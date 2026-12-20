@@ -328,7 +328,7 @@ describe('Home Coming up card anatomy', () => {
     expect(formatVenueLine(null, null)).toBe('');
   });
 
-  it('shows one date badge with the earliest clock and keeps per-row clocks trailing on the bill', () => {
+  it('shows one date badge with the earliest clock and keeps per-row clocks trailing except on featured nights', () => {
     const card = read('app/components/AppEventCard.vue');
     expect(card).toMatch(/hideAttendance\?: boolean/);
     expect(card).toMatch(/earliestConcertClock/);
@@ -336,6 +336,8 @@ describe('Home Coming up card anatomy', () => {
     expect(card).toMatch(/formatVenueLine\(concertStageName\.value, concert\.value\.place\)/);
     expect(card).toMatch(/formatVenueLine\(sharedStageName\.value, props\.event\.place\)/);
     expect(card).toMatch(/if \(props\.featured && isNight\.value\) \{\s*return false;/);
+    expect(card).toMatch(/const showRowClock = computed\(\(\) => !\(props\.featured && isNight\.value\)\)/);
+    expect(card).toMatch(/v-if="showRowClock && row\.time"/);
     expect(card).toMatch(/data-testid="event-card-row-time"/);
     expect(card).toMatch(/lm-concert-actions/);
     expect(card).not.toMatch(/eventNameDiffersFromArtist/);

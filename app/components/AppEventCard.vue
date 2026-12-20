@@ -125,6 +125,7 @@ const showDayHeaders = computed(() => {
 
   return shouldShowDayHeaders(props.event, props.concerts);
 });
+const showRowClock = computed(() => !(props.featured && isNight.value));
 const eventPath = computed(() => `/e/${props.event.id}`);
 </script>
 
@@ -316,7 +317,7 @@ const eventPath = computed(() => `/e/${props.event.id}`);
                 :key="row.id"
                 class="lm-concert-row"
               >
-                <div class="min-w-0 flex-1">
+                <div class="min-w-0 flex-1 overflow-hidden">
                   <AppConcertArtistLinks
                     v-if="!readonly"
                     :artist="row.artist"
@@ -333,7 +334,7 @@ const eventPath = computed(() => `/e/${props.event.id}`);
                 </div>
                 <div class="lm-concert-actions">
                   <span
-                    v-if="row.time"
+                    v-if="showRowClock && row.time"
                     class="shrink-0 text-[13px] font-semibold tabular-nums text-muted"
                     data-testid="event-card-row-time"
                   >

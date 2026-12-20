@@ -168,12 +168,13 @@ test('signed-in joiner opens an Event URL once, sees the Bill, and lists it on C
 
     await page.goto('/concerts');
     await waitForNuxtHydration(page);
-    await expect(page.getByText('Shared Night')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Open event, Shared Night/ })).toBeVisible();
     await expect(page.getByText('Justice')).toBeVisible();
 
     await page.goto('/home');
     await waitForNuxtHydration(page);
-    await expect(page.getByTestId('home-featured').getByText('Shared Night')).toBeVisible();
+    await expect(page.getByTestId('home-featured').getByRole('link', { name: /Open event, Shared Night/ })).toBeVisible();
+    await expect(page.getByTestId('home-featured').getByText('Justice')).toBeVisible();
     await expect(page.getByTestId('home-stats').locator('[data-stat="events"]')).toHaveText(/0/);
     await expect(page.getByTestId('home-stats').locator('[data-stat="going"]')).toHaveText(/1/);
   } finally {
