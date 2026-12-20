@@ -7,6 +7,9 @@ export default withNuxt({
     'supabase/**',
     '_bmad/**',
     '_bmad-output/**',
-    '.agents/**'
+    '.agents/**',
+    // Vendor Impeccable install (npx impeccable install); not app source.
+    '.cursor/skills/**',
+    '.cursor/agents/**'
   ]
 });
