@@ -128,6 +128,14 @@ export const liveMemoryLogDomain: LogDomain = {
   requireEventOwnerAccess
 };
 
+const asStringArray = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+
+  return value.map(entry => String(entry ?? ''));
+};
+
 const asString = (value: unknown): string => {
   return typeof value === 'string' ? value : '';
 };
@@ -265,8 +273,12 @@ const readCreateConcertInput = (args: Record<string, unknown>): CreateConcertInp
     ? readCreateEventInput(newEventRaw as Record<string, unknown>)
     : undefined;
 
+  const artists = asStringArray(args.artists);
+  const artist = asOptionalString(args.artist);
+
   return {
-    artist: asString(args.artist),
+    ...(artists ? { artists } : {}),
+    ...(artist != null ? { artist } : {}),
     date: asString(args.date),
     time: asNullableString(args.time),
     place: asOptionalString(args.place),
@@ -278,18 +290,24 @@ const readCreateConcertInput = (args: Record<string, unknown>): CreateConcertInp
   };
 };
 
-const readUpdateConcertInput = (args: Record<string, unknown>): UpdateConcertInput => ({
-  concertId: asString(args.concertId),
-  artist: asString(args.artist),
-  date: asString(args.date),
-  time: asNullableString(args.time),
-  notes: asNullableString(args.notes),
-  confirm: asConfirmChoice(args.confirm),
-  place: asOptionalString(args.place),
-  stageId: asNullableString(args.stageId),
-  stageName: asNullableString(args.stageName),
-  eventId: asOptionalString(args.eventId)
-});
+const readUpdateConcertInput = (args: Record<string, unknown>): UpdateConcertInput => {
+  const artists = asStringArray(args.artists);
+  const artist = asOptionalString(args.artist);
+
+  return {
+    concertId: asString(args.concertId),
+    ...(artists ? { artists } : {}),
+    ...(artist != null ? { artist } : {}),
+    date: asString(args.date),
+    time: asNullableString(args.time),
+    notes: asNullableString(args.notes),
+    confirm: asConfirmChoice(args.confirm),
+    place: asOptionalString(args.place),
+    stageId: asNullableString(args.stageId),
+    stageName: asNullableString(args.stageName),
+    eventId: asOptionalString(args.eventId)
+  };
+};
 
 const readMoveConcertInput = (args: Record<string, unknown>): MoveConcertInput => ({
   concertId: asString(args.concertId),

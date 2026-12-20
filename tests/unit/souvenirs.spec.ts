@@ -58,6 +58,32 @@ describe('buildSouvenirPage', () => {
     expect(all.cities).toBe(4);
   });
 
+  it('folds each named collaborator from artists[] on one attended Concert', () => {
+    const page = buildSouvenirPage([
+      {
+        id: 'collab-1',
+        artist: 'Cult of Luna and Julie Christmas',
+        artists: ['Cult of Luna', 'Julie Christmas'],
+        date: '2026-08-20',
+        place: 'Paris',
+        status: 'attended'
+      },
+      {
+        id: 'collab-2',
+        artist: 'Cult of Luna and Julie Christmas',
+        artists: ['Cult of Luna', 'Julie Christmas'],
+        date: '2026-09-01',
+        place: 'Lyon',
+        status: 'attended'
+      }
+    ], { range: 'year', today: TODAY });
+
+    expect(page.shows).toBe(2);
+    expect(page.artists).toBe(2);
+    expect(page.returning.map(row => row.name).sort()).toEqual(['Cult of Luna', 'Julie Christmas']);
+    expect(page.returning.every(row => row.count === 2)).toBe(true);
+  });
+
   it('sizes a region by attended acts, so a festival bill enlarges one bubble', () => {
     const page = buildSouvenirPage(concerts, { range: 'year', today: TODAY });
     const loire = page.bubbles.find(bubble => bubble.label === 'Pays de la Loire');

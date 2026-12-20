@@ -256,6 +256,7 @@ export const useEventsStore = defineStore('events', () => {
   const souvenirInputs = computed(() => souvenirConcerts.value.map(row => ({
     id: row.id,
     artist: row.artist,
+    artists: row.artists,
     date: row.date,
     place: row.place,
     status: attendanceByConcertId.value[row.id] ?? null

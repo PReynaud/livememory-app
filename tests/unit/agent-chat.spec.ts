@@ -80,6 +80,8 @@ describe('embedded agent boundaries', () => {
     const mcp = read('server/api/mcp/index.ts');
     expect(embedded).toMatch(/if \(scope === 'read'\) return server/);
     expect(embedded).toMatch(/create_concert/);
+    expect(embedded).toMatch(/artists: z\.array\(z\.string\(\)\)\.min\(1\)\.optional\(\)/);
+    expect(embedded).toMatch(/artist: z\.string\(\)\.optional\(\)/);
     expect(embedded).toMatch(/proposal_scope/);
     expect(mcp).toMatch(/resolveMcpAccess/);
     expect(mcp).not.toMatch(/readPersonalKeyFromHeaders/);
@@ -255,6 +257,27 @@ describe('embedded assistant proposals', () => {
       requiresConfirmation: true
     });
     expect(presented.text).not.toMatch(/delete_concert|\{/);
+  });
+
+  it('prefers artists[] for the confirm card dense label', () => {
+    const presented = presentProposal({
+      preview: 'Stage, time, and year were filled in.',
+      operations: [
+        {
+          name: 'create_concert',
+          args: {
+            artists: ['Cult of Luna', 'Julie Christmas'],
+            artist: 'Ignored',
+            date: '2026-08-20',
+            place: 'Paris',
+            time: '21:00',
+            stageName: 'Main'
+          }
+        },
+        { name: 'set_attendance', args: { concertId: '<created>', status: 'going' } }
+      ]
+    });
+    expect(presented.card?.artist).toBe('Cult of Luna and Julie Christmas');
   });
 
   it('confirms stored operations in order without a second model turn', async () => {

@@ -10,6 +10,7 @@ export type SouvenirRange = 'year' | 'all';
 export type SouvenirConcertInput = {
   id: string;
   artist: string;
+  artists?: string[];
   date: string;
   place: string;
   status: 'going' | 'attended' | 'missed' | null;
@@ -146,10 +147,18 @@ export const buildSouvenirPage = (
   const bubbles = new Map<string, SouvenirBubble>();
 
   for (const concert of attended) {
-    const artistKey = placeNameKey(concert.artist);
-    if (artistKey) {
+    const named = concert.artists?.length
+      ? concert.artists
+      : [concert.artist];
+
+    for (const name of named) {
+      const artistKey = placeNameKey(name);
+      if (!artistKey) {
+        continue;
+      }
+
       const spellings = artistSpellings.get(artistKey) ?? new Map<string, number>();
-      const spelling = concert.artist.trim().replace(/\s+/g, ' ');
+      const spelling = name.trim().replace(/\s+/g, ' ');
       spellings.set(spelling, (spellings.get(spelling) ?? 0) + 1);
       artistSpellings.set(artistKey, spellings);
       artistCounts.set(artistKey, (artistCounts.get(artistKey) ?? 0) + 1);

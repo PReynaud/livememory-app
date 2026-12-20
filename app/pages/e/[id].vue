@@ -16,7 +16,6 @@ import {
   groupConcertsByDate,
   shouldShowDayHeaders
 } from '@/utils/concert-groups';
-import { artistPagePath } from '@/utils/artist-page';
 
 definePageMeta({
   middleware: 'auth'
@@ -391,14 +390,11 @@ const leaveThisEvent = async () => {
                   class="lm-concert-row"
                 >
                   <div class="concert-main min-w-0 flex-1">
-                    <NuxtLink
-                      :to="artistPagePath(concert.artist)"
-                      class="inline-flex min-h-11 items-center text-base font-semibold leading-snug underline-offset-2 hover:underline"
-                      :aria-label="`View ${concert.artist}`"
-                      data-testid="artist-entry-link"
-                    >
-                      {{ concert.artist }}
-                    </NuxtLink>
+                    <AppConcertArtistLinks
+                      :artist="concert.artist"
+                      :artists="concert.artists"
+                      title-class="text-base font-semibold leading-snug"
+                    />
                     <p
                       v-if="concertMeta(concert)"
                       class="mt-0.5 text-[13px] leading-snug text-muted"

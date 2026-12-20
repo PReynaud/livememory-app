@@ -5,6 +5,7 @@ import {
   ASSISTANT_PLAIN_CHANGE,
   type AgentProposalCard
 } from '#shared/agent-chat-transcript';
+import { joinArtistDisplayLabel } from '#shared/domain/concert-artists';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const TOOL_NAMES = [
@@ -21,6 +22,21 @@ export type ProposalPresentation = {
 
 const stringArg = (args: Record<string, unknown>, key: string) => {
   return typeof args[key] === 'string' ? args[key].trim() : '';
+};
+
+const artistLabelFromArgs = (args: Record<string, unknown>) => {
+  const artists = args.artists;
+  if (Array.isArray(artists)) {
+    const names = artists
+      .filter((value): value is string => typeof value === 'string')
+      .map(value => value.trim())
+      .filter(Boolean);
+    if (names.length > 0) {
+      return joinArtistDisplayLabel(names);
+    }
+  }
+
+  return stringArg(args, 'artist');
 };
 
 const unsafeCopy = (text: string) => {
@@ -73,7 +89,7 @@ export const presentProposal = (
       text: ASSISTANT_NOTHING_SAVED,
       requiresConfirmation: true,
       card: {
-        artist: stringArg(create.args, 'artist'),
+        artist: artistLabelFromArgs(create.args),
         dateLabel: formatConcertDateLabel(stringArg(create.args, 'date')),
         place: stringArg(create.args, 'place'),
         time: clockLabel(stringArg(create.args, 'time')),

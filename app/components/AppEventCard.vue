@@ -13,7 +13,6 @@ import {
   isCompactBill,
   shouldShowDayHeaders
 } from '@/utils/concert-groups';
-import { artistPagePath } from '@/utils/artist-page';
 
 const props = defineProps<{
   event: EventRecord;
@@ -178,9 +177,12 @@ const eventPath = computed(() => `/e/${props.event.id}`);
             :href="eventPath"
             class="min-w-0 flex-1 space-y-1"
           >
-            <p :class="titleClass">
-              {{ concert.artist }}
-            </p>
+            <AppConcertArtistLinks
+              :artist="concert.artist"
+              :artists="concert.artists"
+              :title-class="titleClass"
+              :link="false"
+            />
             <p
               v-if="compactMeta"
               :class="metaClass"
@@ -205,14 +207,11 @@ const eventPath = computed(() => `/e/${props.event.id}`);
             v-else
             class="min-w-0 flex-1 space-y-1"
           >
-            <NuxtLink
-              :to="artistPagePath(concert.artist)"
-              :class="[titleClass, 'inline-flex min-h-11 items-center underline-offset-2 hover:underline']"
-              :aria-label="`View ${concert.artist}`"
-              data-testid="artist-entry-link"
-            >
-              {{ concert.artist }}
-            </NuxtLink>
+            <AppConcertArtistLinks
+              :artist="concert.artist"
+              :artists="concert.artists"
+              :title-class="titleClass"
+            />
             <NuxtLink
               :to="eventPath"
               class="block space-y-1"
@@ -332,21 +331,19 @@ const eventPath = computed(() => `/e/${props.event.id}`);
                 class="lm-concert-row"
               >
                 <div class="min-w-0">
-                  <NuxtLink
+                  <AppConcertArtistLinks
                     v-if="!readonly"
-                    :to="artistPagePath(row.artist)"
-                    class="inline-flex min-h-11 items-center text-base font-semibold [overflow-wrap:anywhere] underline-offset-2 hover:underline"
-                    :aria-label="`View ${row.artist}`"
-                    data-testid="artist-entry-link"
-                  >
-                    {{ row.artist }}
-                  </NuxtLink>
-                  <p
+                    :artist="row.artist"
+                    :artists="row.artists"
+                    title-class="text-base font-semibold [overflow-wrap:anywhere]"
+                  />
+                  <AppConcertArtistLinks
                     v-else
-                    class="text-base font-semibold [overflow-wrap:anywhere]"
-                  >
-                    {{ row.artist }}
-                  </p>
+                    :artist="row.artist"
+                    :artists="row.artists"
+                    title-class="text-base font-semibold [overflow-wrap:anywhere]"
+                    :link="false"
+                  />
                   <p
                     v-if="showRowClock && row.time"
                     class="text-[13px] text-muted"

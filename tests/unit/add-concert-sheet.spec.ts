@@ -87,7 +87,11 @@ describe('add concert sheet open/close state', () => {
     expect(sheet).not.toMatch(/isTransparent/);
     expect(sheet).toMatch(/requiredEvent/);
     expect(sheet).toMatch(/What is an Event\?/);
+    expect(sheet).toMatch(/Add collaborator/);
+    expect(sheet).toMatch(/Same performance — one attendance\./);
     expect(sheet).toMatch(/Add another artist/);
+    expect(sheet).toMatch(/Separate set — another concert on this night\./);
+    expect(sheet).toMatch(/CONCERT_RULE_MESSAGE\.duplicateArtists|Artists must be different/);
     expect(sheet).toMatch(/transparentSingleNightName/);
     expect(sheet).toMatch(/picker\.value = sheet\.eventId/);
     expect(sheet).toMatch(/if \(!picker\.value && !sheet\.eventId\)/);

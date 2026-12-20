@@ -109,6 +109,29 @@ describe('buildArtistPage', () => {
     expect(page.sightings[0]?.coArtists).toEqual([{ key: 'justice', name: 'Justice' }]);
   });
 
+  it('credits every named artist on a multi-artist Concert and lists same-Concert co-artists', () => {
+    const collab: ArtistPageConcertInput = {
+      id: 'collab',
+      event_id: 'agt',
+      artist: 'Cult of Luna and Julie Christmas',
+      artists: ['Cult of Luna', 'Julie Christmas'],
+      date: '2026-08-20',
+      place: 'Fernhill Farm'
+    };
+
+    const cult = buildArtistPage([collab], { collab: 'attended' }, 'cult of luna');
+    const julie = buildArtistPage([collab], { collab: 'attended' }, 'julie christmas');
+
+    expect(cult.attendedCount).toBe(1);
+    expect(julie.attendedCount).toBe(1);
+    expect(cult.sightings[0]?.coArtists).toEqual([
+      { key: 'julie christmas', name: 'Julie Christmas' }
+    ]);
+    expect(julie.sightings[0]?.coArtists).toEqual([
+      { key: 'cult of luna', name: 'Cult of Luna' }
+    ]);
+  });
+
   it('falls back to any journal spelling when the artist has no attended nights', () => {
     const page = buildArtistPage([
       concert('g1', 'Future Act', '2026-12-20', 'Paris', 'e1')
@@ -140,9 +163,11 @@ describe('artist page route and entry wiring', () => {
     expect(read('app/app.vue')).toMatch(/artists/);
     expect(read('app/utils/surface-name.ts')).toMatch(/\/artists/);
     expect(read('app/utils/artist-page.ts')).toMatch(/artistPagePath/);
-    expect(read('app/components/AppEventCard.vue')).toMatch(/@\/utils\/artist-page/);
+    expect(read('app/components/AppEventCard.vue')).toMatch(/AppConcertArtistLinks/);
     expect(read('app/components/AppEventCard.vue')).toMatch(/Open event/);
-    expect(read('app/pages/e/[id].vue')).toMatch(/@\/utils\/artist-page/);
+    expect(read('app/components/AppConcertArtistLinks.vue')).toMatch(/artistPagePath/);
+    expect(read('app/components/AppConcertArtistLinks.vue')).toMatch(/data-testid="artist-entry-link"/);
+    expect(read('app/pages/e/[id].vue')).toMatch(/AppConcertArtistLinks/);
     expect(read('app/pages/e/[id].vue')).toMatch(/data-testid="event-row-edit"/);
     expect(read('app/pages/souvenirs/returning.vue')).toMatch(/@\/utils\/artist-page/);
     expect(read('app/stores/artist-page.ts')).toMatch(/listArtistJournalConcerts/);

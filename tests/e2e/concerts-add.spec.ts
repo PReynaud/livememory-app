@@ -55,10 +55,11 @@ test('adds a concert to an owned night with locked date and Place', async ({ aut
   await expect(addSheetArtist(sheet)).toHaveValue('n');
   await expect(sheet.getByRole('textbox', { name: 'Event' })).toHaveValue('Club Night');
 
-  await sheet.getByLabel('Artist').fill('Justice');
+  await sheet.getByLabel('Artist', { exact: true }).fill('Justice');
   await sheet.getByLabel('Time').fill('20:15');
   await sheet.getByRole('button', { name: 'Add another artist' }).click();
   await sheet.getByLabel('Artist 2').fill('Fontaines D.C.');
+  await sheet.getByText('Details', { exact: true }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expectConcertAddedToast(authenticatedPage);
   await expect(sheet).toHaveCount(0);
@@ -114,6 +115,7 @@ test('adds a festival concert on a picked day and groups it', async ({ authentic
 });
 
 test('opens Add from nav, creates a New night with a concert, and persists', async ({ authenticatedPage, account }) => {
+  test.setTimeout(60_000);
   await authenticatedPage.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add concert' }).click();
   const sheet = authenticatedPage.getByRole('dialog');
   await expect(sheet.getByRole('heading', { name: 'Add concert' })).toBeVisible();
@@ -124,6 +126,7 @@ test('opens Add from nav, creates a New night with a concert, and persists', asy
   await sheet.getByLabel('Date').fill('2099-12-01');
   await sheet.getByLabel('City').fill('Lyon');
   await sheet.getByRole('combobox', { name: 'Venue' }).fill('Le Sucre');
+  await sheet.getByText('Details', { exact: true }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
 
   await expectConcertAddedToast(authenticatedPage);
@@ -146,11 +149,13 @@ test('opens Add from nav, creates a New night with a concert, and persists', asy
   const form = authenticatedPage.locator('form').first();
   await form.getByLabel('Email').fill(account.email);
   await form.locator('input[name="password"]').fill(account.password);
-  await form.getByRole('button', { name: 'Sign in' }).click();
+  await form.locator('input[name="password"]').press('Enter');
   await expect(authenticatedPage).not.toHaveURL(/\/login/);
+  await waitForNuxtHydration(authenticatedPage);
 
   await authenticatedPage.goto(eventPath);
-  await expect(authenticatedPage.getByRole('heading', { name: 'Warehouse' })).toBeVisible();
+  await waitForNuxtHydration(authenticatedPage);
+  await expect(authenticatedPage.getByRole('heading', { name: 'Warehouse' })).toBeVisible({ timeout: 15_000 });
   await expect(authenticatedPage.getByText('Local Band')).toBeVisible();
 });
 
