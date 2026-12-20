@@ -393,7 +393,7 @@ const leaveThisEvent = async () => {
                     <AppConcertArtistLinks
                       :artist="concert.artist"
                       :artists="concert.artists"
-                      title-class="text-base font-semibold leading-snug"
+                      title-class="block truncate text-base font-semibold leading-snug"
                     />
                     <p
                       v-if="concertMeta(concert)"
@@ -408,31 +408,41 @@ const leaveThisEvent = async () => {
                     >
                       {{ concert.notes }}
                     </p>
+                  </div>
+                  <div
+                    v-if="isOwner || eventsStore.concertIsPast(concert) || currentEvent.kind === 'festival'"
+                    class="lm-concert-actions"
+                  >
                     <button
                       v-if="isOwner"
                       type="button"
-                      class="mt-1 inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-[13px] font-medium text-muted underline-offset-2 hover:underline"
+                      class="lm-concert-edit"
                       :aria-label="`Edit ${concert.artist}`"
+                      :title="`Edit ${concert.artist}`"
                       data-testid="event-row-edit"
                       @click="openEditSheet(concert)"
                     >
-                      Edit
+                      <UIcon
+                        name="i-lucide-pencil"
+                        class="size-5"
+                        aria-hidden="true"
+                      />
                     </button>
+                    <AppSeenToggle
+                      v-if="eventsStore.concertIsPast(concert)"
+                      :seen="eventsStore.concertSeen(concert)"
+                      :artist="concert.artist"
+                      :disabled="eventsStore.isAttendanceBusy(concert.id)"
+                      @click="void eventsStore.toggleSeen(concert)"
+                    />
+                    <AppAttendanceChip
+                      v-else-if="currentEvent.kind === 'festival'"
+                      :status="eventsStore.attendanceStatus(concert.id)"
+                      :is-past="eventsStore.concertIsPast(concert)"
+                      :disabled="eventsStore.isAttendanceBusy(concert.id)"
+                      @click="void eventsStore.cycleAttendance(concert)"
+                    />
                   </div>
-                  <AppSeenToggle
-                    v-if="eventsStore.concertIsPast(concert)"
-                    :seen="eventsStore.concertSeen(concert)"
-                    :artist="concert.artist"
-                    :disabled="eventsStore.isAttendanceBusy(concert.id)"
-                    @click="void eventsStore.toggleSeen(concert)"
-                  />
-                  <AppAttendanceChip
-                    v-else-if="currentEvent.kind === 'festival'"
-                    :status="eventsStore.attendanceStatus(concert.id)"
-                    :is-past="eventsStore.concertIsPast(concert)"
-                    :disabled="eventsStore.isAttendanceBusy(concert.id)"
-                    @click="void eventsStore.cycleAttendance(concert)"
-                  />
                 </div>
               </div>
             </div>
