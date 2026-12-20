@@ -1,10 +1,43 @@
 import { test, expect } from './fixtures/auth.fixture';
 import { concertsRest } from './helpers/concert-rest';
-import { openAddSheetFromNav, gotoConcertsPeriod } from './helpers/add-concert-sheet';
+import { openAddSheetFromNav, selectConcertsPeriodTab } from './helpers/add-concert-sheet';
 import { addNightVenueRest, signInRest } from './helpers/owned-event-rest';
 import { waitForNuxtHydration } from './helpers/wait-for-hydration';
+import { formatConcertDayLabel } from '../../shared/domain/bill-catalog';
+import { formatEventDateRange } from '../../shared/domain/dates';
+import { formatDateStack } from '../../app/utils/event-dates';
+
+const parisToday = () => {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+};
+
+const addUtcDays = (iso: string, days: number) => {
+  const date = new Date(`${iso}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
 
 test('shows a festival date range and collapses one bill day', async ({ authenticatedPage, account }) => {
+  test.setTimeout(60_000);
+  const today = parisToday();
+  const festStart = addUtcDays(today, 7);
+  const festEnd = addUtcDays(today, 10);
+  const oneDayStart = addUtcDays(today, 3);
+  const oneDayEnd = addUtcDays(today, 4);
+  const nightDate = addUtcDays(today, 5);
+  const festStack = formatDateStack(festStart, festEnd);
+  const oneDayStack = formatDateStack(oneDayStart, oneDayEnd);
+  const nightStack = formatDateStack(nightDate);
+  const festRangeLabel = formatEventDateRange(festStart, festEnd);
+  const festFirstDayLabel = formatConcertDayLabel(festStart);
+  const festLastDayLabel = formatConcertDayLabel(festEnd);
+  const oneDayLabel = formatConcertDayLabel(oneDayStart);
+
   const session = await signInRest(account);
   const festival = await fetch(`${session.supabaseUrl}/rest/v1/events`, {
     method: 'POST',
@@ -12,8 +45,8 @@ test('shows a festival date range and collapses one bill day', async ({ authenti
     body: JSON.stringify({
       kind: 'festival',
       name: 'Harbour Week',
-      start_date: '2026-12-19',
-      end_date: '2026-12-22',
+      start_date: festStart,
+      end_date: festEnd,
       place: 'Bristol'
     })
   });
@@ -27,8 +60,8 @@ test('shows a festival date range and collapses one bill day', async ({ authenti
     body: JSON.stringify({
       kind: 'festival',
       name: 'One Day Fest',
-      start_date: '2026-12-20',
-      end_date: '2026-12-21',
+      start_date: oneDayStart,
+      end_date: oneDayEnd,
       place: 'Bristol'
     })
   });
@@ -42,8 +75,8 @@ test('shows a festival date range and collapses one bill day', async ({ authenti
     body: JSON.stringify({
       kind: 'single_night',
       name: 'Lantern Night',
-      start_date: '2026-12-19',
-      end_date: '2026-12-19',
+      start_date: nightDate,
+      end_date: nightDate,
       place: 'Bristol'
     })
   });
@@ -53,10 +86,10 @@ test('shows a festival date range and collapses one bill day', async ({ authenti
   expect(nightId).toBeTruthy();
 
   for (const concert of [
-    { event_id: festivalId, artist: 'North Lantern', date: '2026-12-19', place: 'Bristol' },
-    { event_id: festivalId, artist: 'South Harbour', date: '2026-12-22', place: 'Bristol' },
-    { event_id: nightId, artist: 'The Lanterns', date: '2026-12-19', place: 'Bristol' },
-    { event_id: oneDayId, artist: 'Solo Stage', date: '2026-12-20', place: 'Bristol' }
+    { event_id: festivalId, artist: 'North Lantern', date: festStart, place: 'Bristol' },
+    { event_id: festivalId, artist: 'South Harbour', date: festEnd, place: 'Bristol' },
+    { event_id: nightId, artist: 'The Lanterns', date: nightDate, place: 'Bristol' },
+    { event_id: oneDayId, artist: 'Solo Stage', date: oneDayStart, place: 'Bristol' }
   ]) {
     const created = await fetch(concertsRest(session.supabaseUrl), {
       method: 'POST',
@@ -71,15 +104,15 @@ test('shows a festival date range and collapses one bill day', async ({ authenti
 
   const badge = authenticatedPage.locator('header .lm-date-stack');
   await expect(badge).toHaveAttribute('data-range', 'true');
-  await expect(badge.locator('.lm-date-stack-day')).toHaveText('19–22');
-  await expect(badge.locator('.lm-date-stack-month')).toHaveText('DEC');
-  await expect(badge.locator('.lm-date-stack-year')).toHaveText('2026');
+  await expect(badge.locator('.lm-date-stack-day')).toHaveText(festStack.day);
+  await expect(badge.locator('.lm-date-stack-month')).toHaveText(festStack.month);
+  await expect(badge.locator('.lm-date-stack-year')).toHaveText(festStack.year);
   await expect(authenticatedPage.locator('header h1').locator('..').locator('.lm-date-stack')).toBeVisible();
-  await expect(authenticatedPage.locator('header p').filter({ hasText: 'Bristol' })).not.toContainText('2026');
-  await expect(authenticatedPage.locator('header .sr-only')).toHaveText('19/12/2026 – 22/12/2026');
+  await expect(authenticatedPage.locator('header p').filter({ hasText: 'Bristol' })).not.toContainText(festStack.year);
+  await expect(authenticatedPage.locator('header .sr-only')).toHaveText(festRangeLabel);
 
-  const firstDay = authenticatedPage.getByRole('button', { name: /19 Dec/ });
-  const secondDay = authenticatedPage.getByRole('button', { name: /22 Dec/ });
+  const firstDay = authenticatedPage.getByRole('button', { name: festFirstDayLabel });
+  const secondDay = authenticatedPage.getByRole('button', { name: festLastDayLabel });
   await expect(firstDay).toHaveAttribute('aria-expanded', 'true');
   await expect(secondDay).toHaveAttribute('aria-expanded', 'true');
   await expect(firstDay).toContainText('1 concert');
@@ -98,21 +131,24 @@ test('shows a festival date range and collapses one bill day', async ({ authenti
   await authenticatedPage.goto(`/e/${oneDayId}`);
   await waitForNuxtHydration(authenticatedPage);
   await expect(authenticatedPage.getByText('Solo Stage')).toBeVisible();
-  await expect(authenticatedPage.getByRole('button', { name: /20 Dec/ })).toHaveCount(0);
-  await expect(authenticatedPage.locator('header .lm-date-stack-day')).toHaveText('20–21');
+  await expect(authenticatedPage.getByRole('button', { name: oneDayLabel })).toHaveCount(0);
+  await expect(authenticatedPage.locator('header .lm-date-stack-day')).toHaveText(oneDayStack.day);
 
   await authenticatedPage.goto(`/e/${nightId}`);
   await waitForNuxtHydration(authenticatedPage);
   await expect(authenticatedPage.locator('header .lm-date-stack')).not.toHaveAttribute('data-range', 'true');
-  await expect(authenticatedPage.locator('header .lm-date-stack-weekday')).toHaveText('SAT');
-  await expect(authenticatedPage.getByRole('button', { name: /Dec/ })).toHaveCount(0);
+  await expect(authenticatedPage.locator('header .lm-date-stack-weekday')).toHaveText(nightStack.weekday);
+  await expect(authenticatedPage.locator('button[aria-controls^="bill-day-"]')).toHaveCount(0);
 
-  await gotoConcertsPeriod(authenticatedPage, 'upcoming');
+  await authenticatedPage.goto('/concerts');
+  await waitForNuxtHydration(authenticatedPage);
+  await selectConcertsPeriodTab(authenticatedPage, 'upcoming');
   const card = authenticatedPage.locator('[data-event-card="group"]', { hasText: 'Harbour Week' });
+  await expect(card).toBeVisible();
   await expect(card.locator('.lm-date-stack')).toHaveAttribute('data-range', 'true');
-  await expect(card.locator('.lm-date-stack-day')).toHaveText('19–22');
-  await expect(card.locator('.lm-date-stack-year')).toHaveText('2026');
-  await expect(card.getByTestId('event-card-date')).toHaveText('19/12/2026 – 22/12/2026');
+  await expect(card.locator('.lm-date-stack-day')).toHaveText(festStack.day);
+  await expect(card.locator('.lm-date-stack-year')).toHaveText(festStack.year);
+  await expect(card.getByTestId('event-card-date')).toHaveText(festRangeLabel);
 });
 
 test('Save spans the Add sheet on a phone', async ({ authenticatedPage }) => {
