@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import type { Map as MaplibreMap, Marker } from 'maplibre-gl';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { GeoJSONSource, Map as MaplibreMap } from 'maplibre-gl';
 import type { SouvenirBubble } from '#shared/domain/souvenirs';
+import { souvenirBubblesToGeoJSON } from '#shared/domain/souvenir-map-bubbles';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 // CARTO Dark Matter through MapLibre. Raster CARTO tiles need a key; this vector style does not.
 const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+const SOURCE_ID = 'souvenir-bubbles';
+const CIRCLE_LAYER_ID = 'souvenir-bubbles-circle';
+const LABEL_LAYER_ID = 'souvenir-bubbles-label';
 
 const props = defineProps<{
   bubbles: SouvenirBubble[];
@@ -14,19 +18,98 @@ const props = defineProps<{
 
 const root = ref<HTMLElement | null>(null);
 let map: MaplibreMap | null = null;
-let markers: Marker[] = [];
+let resizeObserver: ResizeObserver | null = null;
+let styleReady = false;
 
-const bubbleSize = (count: number, largest: number) => {
-  return Math.round(28 + 36 * Math.sqrt(count / largest));
+const ariaSummary = computed(() => {
+  if (props.bubbles.length === 0) {
+    return 'Regions by shows';
+  }
+
+  const parts = props.bubbles.map(bubble => `${bubble.label}, ${bubble.count}`);
+  return `Regions by shows. ${parts.join('. ')}.`;
+});
+
+const ensureLayers = () => {
+  if (!map || map.getSource(SOURCE_ID)) {
+    return;
+  }
+
+  map.addSource(SOURCE_ID, {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features: [] }
+  });
+
+  map.addLayer({
+    id: CIRCLE_LAYER_ID,
+    type: 'circle',
+    source: SOURCE_ID,
+    paint: {
+      'circle-radius': ['get', 'radius'],
+      'circle-color': '#FF4D8A',
+      'circle-opacity': 0.95,
+      'circle-stroke-width': 0
+    }
+  });
+
+  map.addLayer({
+    id: LABEL_LAYER_ID,
+    type: 'symbol',
+    source: SOURCE_ID,
+    layout: {
+      'text-field': ['get', 'countLabel'],
+      'text-size': 13,
+      'text-font': ['Open Sans Bold', 'Noto Sans Regular', 'Noto Sans CJK JP Regular'],
+      'text-allow-overlap': true,
+      'text-ignore-placement': true
+    },
+    paint: {
+      'text-color': '#081020'
+    }
+  });
+};
+
+const fitToBubbles = (maplibre: typeof import('maplibre-gl'), bubbles: SouvenirBubble[]) => {
+  if (!map || bubbles.length === 0) {
+    return;
+  }
+
+  const bounds = new maplibre.LngLatBounds();
+  for (const bubble of bubbles) {
+    bounds.extend([bubble.longitude, bubble.latitude]);
+  }
+
+  map.fitBounds(bounds, { padding: 64, maxZoom: 5, duration: 0 });
+};
+
+const syncBubbles = (maplibre: typeof import('maplibre-gl')) => {
+  if (!map || !styleReady) {
+    return;
+  }
+
+  ensureLayers();
+  const source = map.getSource(SOURCE_ID) as GeoJSONSource | undefined;
+  if (!source) {
+    return;
+  }
+
+  if (props.bubbles.length === 0) {
+    source.setData({ type: 'FeatureCollection', features: [] });
+    return;
+  }
+
+  source.setData(souvenirBubblesToGeoJSON(props.bubbles));
+  fitToBubbles(maplibre, props.bubbles);
 };
 
 const draw = async () => {
-  if (!root.value || props.bubbles.length === 0) {
+  if (!root.value) {
     return;
   }
 
   const maplibre = await import('maplibre-gl');
   maplibre.setWorkerUrl(maplibreWorkerUrl);
+
   if (!map) {
     map = new maplibre.Map({
       container: root.value,
@@ -37,39 +120,21 @@ const draw = async () => {
     });
     map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
     map.touchZoomRotate.disableRotation();
+
+    map.on('load', () => {
+      styleReady = true;
+      map?.resize();
+      syncBubbles(maplibre);
+    });
+
+    resizeObserver = new ResizeObserver(() => {
+      map?.resize();
+    });
+    resizeObserver.observe(root.value);
+    return;
   }
 
-  for (const marker of markers) {
-    marker.remove();
-  }
-
-  const largest = Math.max(...props.bubbles.map(bubble => bubble.count));
-  const bounds = new maplibre.LngLatBounds();
-  markers = props.bubbles.map((bubble) => {
-    const size = bubbleSize(bubble.count, largest);
-    const element = document.createElement('div');
-    element.textContent = String(bubble.count);
-    element.setAttribute('aria-label', `${bubble.label}, ${bubble.count}`);
-    element.style.width = `${size}px`;
-    element.style.height = `${size}px`;
-    element.style.borderRadius = '999px';
-    element.style.background = '#FF4D8A';
-    element.style.color = '#081020';
-    element.style.display = 'flex';
-    element.style.alignItems = 'center';
-    element.style.justifyContent = 'center';
-    element.style.fontWeight = '700';
-    element.style.fontSize = '13px';
-    element.style.lineHeight = '1';
-    const marker = new maplibre.Marker({ element, anchor: 'center' })
-      .setLngLat([bubble.longitude, bubble.latitude])
-      .addTo(map as MaplibreMap);
-    bounds.extend([bubble.longitude, bubble.latitude]);
-    return marker;
-  });
-
-  map.fitBounds(bounds, { padding: 64, maxZoom: 5, duration: 0 });
-  map.resize();
+  syncBubbles(maplibre);
 };
 
 onMounted(() => {
@@ -78,12 +143,14 @@ onMounted(() => {
 
 watch(() => props.bubbles, () => {
   void draw();
-});
+}, { deep: true });
 
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  styleReady = false;
   map?.remove();
   map = null;
-  markers = [];
 });
 </script>
 
@@ -93,7 +160,7 @@ onBeforeUnmount(() => {
     data-testid="souvenir-map"
     class="souvenir-map h-72 w-full overflow-hidden rounded-xl"
     role="region"
-    aria-label="Regions by shows"
+    :aria-label="ariaSummary"
   />
 </template>
 
