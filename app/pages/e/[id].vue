@@ -124,9 +124,8 @@ const stageName = (concert: ConcertRecord) => {
   return eventsStore.currentStages.find(stage => stage.id === concert.stage_id)?.name ?? '';
 };
 
-const concertMeta = (concert: ConcertRecord) => {
-  const stage = currentEvent.value?.kind === 'festival' ? stageName(concert) : '';
-  return [concert.time ? formatConcertClock(concert.time) : '', stage].filter(Boolean).join(' · ');
+const concertStageLine = (concert: ConcertRecord) => {
+  return currentEvent.value?.kind === 'festival' ? stageName(concert) : '';
 };
 
 const loadEvent = async (id: string) => {
@@ -336,7 +335,7 @@ const leaveThisEvent = async () => {
           </div>
         </div>
 
-        <div class="lm-card p-3.5 space-y-0">
+        <div class="lm-card p-3 space-y-0">
           <template v-if="billLoadFailed">
             <AppLoadError @retry="retryLoad" />
           </template>
@@ -389,17 +388,17 @@ const leaveThisEvent = async () => {
                   :key="concert.id"
                   class="lm-concert-row"
                 >
-                  <div class="concert-main min-w-0 flex-1">
+                  <div class="concert-main min-w-0 flex-1 overflow-hidden">
                     <AppConcertArtistLinks
                       :artist="concert.artist"
                       :artists="concert.artists"
                       title-class="block truncate text-base font-semibold leading-snug"
                     />
                     <p
-                      v-if="concertMeta(concert)"
+                      v-if="concertStageLine(concert)"
                       class="mt-0.5 text-[13px] leading-snug text-muted"
                     >
-                      {{ concertMeta(concert) }}
+                      {{ concertStageLine(concert) }}
                     </p>
                     <p
                       v-if="isOwner && concert.notes && currentConcerts.length > 1"
@@ -410,9 +409,16 @@ const leaveThisEvent = async () => {
                     </p>
                   </div>
                   <div
-                    v-if="isOwner || eventsStore.concertIsPast(concert) || currentEvent.kind === 'festival'"
+                    v-if="isOwner || concert.time || eventsStore.concertIsPast(concert) || currentEvent.kind === 'festival'"
                     class="lm-concert-actions"
                   >
+                    <span
+                      v-if="concert.time"
+                      class="shrink-0 text-[13px] font-semibold tabular-nums text-muted"
+                      data-testid="event-row-time"
+                    >
+                      {{ formatConcertClock(concert.time) }}
+                    </span>
                     <button
                       v-if="isOwner"
                       type="button"

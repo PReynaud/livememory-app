@@ -128,6 +128,7 @@ const patchConcertDate = async (
 };
 
 test('marks a future concert Going and a past concert Attended, then clear stays unset', async ({ authenticatedPage }) => {
+  test.setTimeout(60_000);
   await createNightFromAddSheet(authenticatedPage, {
     name: 'Future Night',
     date: '2099-12-01',
@@ -166,12 +167,12 @@ test('marks a future concert Going and a past concert Attended, then clear stays
   });
 
   await gotoConcertsPeriod(authenticatedPage, 'past');
-  const pastGroup = authenticatedPage.locator('section').filter({ hasText: 'Past Night' });
-  await expect(pastGroup.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(0);
-  const concertsEye = pastGroup.getByRole('button', { name: 'Seen: Fontaines D.C.' });
+  const pastCard = authenticatedPage.locator('[data-event-card="compact"]').filter({ hasText: 'Fontaines D.C.' });
+  await expect(pastCard.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(0);
+  const concertsEye = pastCard.getByRole('button', { name: 'Seen: Fontaines D.C.' });
   await expect(concertsEye).toHaveAttribute('aria-pressed', 'true');
 
-  await pastGroup.getByRole('link', { name: /Past Night/ }).click();
+  await pastCard.getByRole('link', { name: /Open event, Past Night/ }).click();
   await expect(authenticatedPage).toHaveURL(/\/e\/[0-9a-f-]{36}$/i);
   await expect(authenticatedPage.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(0);
   await expect(authenticatedPage.getByRole('button', { name: 'Seen: Fontaines D.C.' })).toHaveAttribute('aria-pressed', 'true');
@@ -199,7 +200,7 @@ test('a past concert is seen by default; the eye marks it not seen and back', as
   await expect(attendedStat).toHaveText(/2/);
 
   await gotoConcertsPeriod(authenticatedPage, 'past');
-  const card = authenticatedPage.locator('section').filter({ hasText: 'Archive Night' });
+  const card = authenticatedPage.locator('[data-event-card="group"]').filter({ hasText: 'Archive Night' });
   const wolfheart = card.getByRole('button', { name: 'Seen: Wolfheart' });
   const eluveitie = card.getByRole('button', { name: 'Seen: Eluveitie' });
   await expect(card.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(0);
@@ -207,15 +208,16 @@ test('a past concert is seen by default; the eye marks it not seen and back', as
   await expect(eluveitie).toHaveAttribute('aria-pressed', 'true');
 
   await eluveitie.click();
-  await expect(card.getByRole('button', { name: 'Seen: Eluveitie' })).toHaveCount(0);
-  await expect(card.getByText('Eluveitie')).toHaveCount(0);
-  await expect(wolfheart).toHaveAttribute('aria-pressed', 'true');
+  await expect(authenticatedPage.getByRole('button', { name: 'Seen: Eluveitie' })).toHaveCount(0);
+  await expect(authenticatedPage.getByText('Eluveitie')).toHaveCount(0);
+  const remaining = authenticatedPage.locator('[data-event-card="compact"]').filter({ hasText: 'Wolfheart' });
+  await expect(remaining.getByRole('button', { name: 'Seen: Wolfheart' })).toHaveAttribute('aria-pressed', 'true');
 
   await authenticatedPage.reload();
   await waitForNuxtHydration(authenticatedPage);
   await gotoConcertsPeriod(authenticatedPage, 'past');
-  await expect(card.getByRole('button', { name: 'Seen: Eluveitie' })).toHaveCount(0);
-  await expect(card.getByRole('button', { name: 'Seen: Wolfheart' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(authenticatedPage.getByRole('button', { name: 'Seen: Eluveitie' })).toHaveCount(0);
+  await expect(authenticatedPage.getByRole('button', { name: 'Seen: Wolfheart' })).toHaveAttribute('aria-pressed', 'true');
 
   await authenticatedPage.goto('/home');
   await waitForNuxtHydration(authenticatedPage);

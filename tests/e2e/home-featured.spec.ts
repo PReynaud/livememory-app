@@ -243,7 +243,8 @@ test('uses compact artist anatomy for one Concert and grouped Event name for two
 
   await expect(compact).toBeVisible();
   await expect(compact.getByTestId('artist-entry-link')).toContainText('Justice');
-  await expect(compact.getByText('Club Night')).toBeVisible();
+  await expect(compact.getByText('Club Night')).toHaveCount(0);
+  await expect(compact.getByRole('link', { name: /Open event, Club Night/ })).toBeVisible();
 
   await expect(group).toBeVisible();
   await expect(group.getByRole('link').filter({ hasText: 'Rock Week' })).toBeVisible();
@@ -336,10 +337,11 @@ test('counts effective attended, owned Events, and going; past nights leave feat
   await expect(stats.locator('[data-stat="going"]')).toHaveText(/2/);
 
   await gotoConcertsPeriod(authenticatedPage, 'upcoming');
-  await expect(authenticatedPage.getByText('Future Night')).toBeVisible();
+  await expect(authenticatedPage.getByRole('link', { name: /Open event, Future Night/ })).toBeVisible();
   await expect(authenticatedPage.getByText('Empty Future')).toBeVisible();
   await gotoConcertsPeriod(authenticatedPage, 'past');
-  await expect(authenticatedPage.getByText('Past Night')).toBeVisible();
+  await expect(authenticatedPage.getByRole('link', { name: /Open event, Past Night/ })).toBeVisible();
+  await expect(authenticatedPage.getByText('Fontaines D.C.')).toBeVisible();
 });
 
 test('hides Last night until an attended Concert exists, then shows a compact Event card', async ({
@@ -370,7 +372,8 @@ test('hides Last night until an attended Concert exists, then shows a compact Ev
   const compact = lastNight.locator('[data-event-card="compact"][data-featured="false"]');
   await expect(compact).toBeVisible();
   await expect(compact.getByTestId('artist-entry-link')).toContainText('Fontaines D.C.');
-  await expect(compact.getByText('Archive Night')).toBeVisible();
+  await expect(compact.getByText('Archive Night')).toHaveCount(0);
+  await expect(compact.getByRole('link', { name: /Open event, Archive Night/ })).toBeVisible();
 
   await compact.locator('a[href^="/e/"]').first().click();
   await expect(authenticatedPage).toHaveURL(new RegExp(`/e/${nightId}$`));

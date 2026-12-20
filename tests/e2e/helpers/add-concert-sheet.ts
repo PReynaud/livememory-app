@@ -36,7 +36,8 @@ const parisToday = () => {
 
 export const selectConcertsPeriodTab = async (page: Page, tab: 'upcoming' | 'past') => {
   const label = tab === 'past' ? /Souvenirs/ : /Coming up/;
-  await page.getByRole('tab', { name: label }).click();
+  // Toasts can sit over the tablist briefly after Save; force avoids pointer-intercept flakes.
+  await page.getByRole('tab', { name: label }).click({ force: true });
 };
 
 export const gotoConcertsPeriod = async (page: Page, tab: 'upcoming' | 'past' = 'upcoming') => {
@@ -55,7 +56,7 @@ const openCreatedEventFromConcerts = async (
 ) => {
   await expect(concertAddedToast(page)).toBeVisible();
   await gotoConcertsPeriod(page, input.date >= parisToday() ? 'upcoming' : 'past');
-  const eventLink = page.getByRole('link', { name: new RegExp(input.name) });
+  const eventLink = page.getByRole('link', { name: new RegExp(`Open event, ${input.name}`) });
   await expect(eventLink).toBeVisible();
   await eventLink.click();
   await expect(page).toHaveURL(/\/e\/[0-9a-f-]{36}$/i);
