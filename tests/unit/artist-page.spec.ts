@@ -169,7 +169,9 @@ describe('artist page route and entry wiring', () => {
     expect(read('app/components/AppConcertArtistLinks.vue')).toMatch(/data-testid="artist-entry-link"/);
     expect(read('app/pages/e/[id].vue')).toMatch(/AppConcertArtistLinks/);
     expect(read('app/pages/e/[id].vue')).toMatch(/data-testid="event-row-edit"/);
+    expect(read('app/pages/souvenirs/index.vue')).toMatch(/artistPagePath\(artist\.name\)/);
     expect(read('app/pages/souvenirs/returning.vue')).toMatch(/@\/utils\/artist-page/);
+    expect(read('app/pages/souvenirs/returning.vue')).toMatch(/artistPagePath\(artist\.name\)/);
     expect(read('app/stores/artist-page.ts')).toMatch(/listArtistJournalConcerts/);
     expect(read('app/stores/artist-page.ts')).toMatch(/listMyAttendance/);
     expect(read('app/stores/artist-page.ts')).toMatch(/loadGeneration/);

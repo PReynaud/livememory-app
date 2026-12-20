@@ -4,6 +4,7 @@ import { definePageMeta, useHead, useRoute } from '#imports';
 import { storeToRefs } from 'pinia';
 import { useEventsStore } from '@/stores/events';
 import { civilDateInTimeZone, PARIS_TIME_ZONE } from '#shared/domain/dates';
+import { artistPagePath } from '@/utils/artist-page';
 import {
   SOUVENIR_RETURNING_LIMIT,
   buildSouvenirPage,
@@ -192,7 +193,14 @@ if (import.meta.server) {
               class="flex items-baseline justify-between gap-3"
               :data-artist="artist.key"
             >
-              <span>{{ artist.name }}</span>
+              <NuxtLink
+                :to="artistPagePath(artist.name)"
+                class="min-h-11 inline-flex items-center underline-offset-2 hover:underline"
+                :aria-label="`View ${artist.name}`"
+                data-testid="souvenir-returning-artist-link"
+              >
+                {{ artist.name }}
+              </NuxtLink>
               <span class="tabular-nums text-muted">{{ artist.count }}</span>
             </li>
           </ul>
