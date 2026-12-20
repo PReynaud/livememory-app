@@ -359,11 +359,38 @@ html {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--well);
   border: 1px solid transparent;
+}
+
+.lm-concert-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.lm-concert-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-block: -2px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.lm-concert-edit:hover {
+  border-color: color-mix(in oklch, var(--fg) 18%, var(--border));
+  background: var(--surface-alt);
 }
 
 .lm-form-panel {
@@ -604,7 +631,8 @@ html {
   }
 
   .lm-header-icon,
-  .lm-header-icon[aria-busy="true"] .lm-header-icon-spin {
+  .lm-header-icon[aria-busy="true"] .lm-header-icon-spin,
+  .lm-concert-edit {
     transition: none;
     animation: none;
   }

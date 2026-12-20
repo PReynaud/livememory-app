@@ -67,7 +67,7 @@ const segments = computed(() => {
       <NuxtLink
         v-if="segment.kind === 'name'"
         :to="artistPagePath(segment.name)"
-        class="inline-flex min-h-11 items-center underline-offset-2 hover:underline"
+        class="inline-flex max-w-full min-h-11 items-center truncate underline-offset-2 hover:underline"
         :aria-label="`View ${segment.name}`"
         data-testid="artist-entry-link"
         @click.stop
