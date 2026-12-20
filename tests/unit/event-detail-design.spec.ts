@@ -33,6 +33,41 @@ describe('Event page Live Pulse header', () => {
   });
 });
 
+describe('Event bill concert-row Edit (Composition B)', () => {
+  const bill = page.slice(page.indexOf('aria-labelledby="event-bill-heading"'));
+  const row = bill.slice(bill.indexOf('lm-concert-row'), bill.indexOf('</section>'));
+
+  it('keeps the artist name on the left and a trailing actions cluster with pencil Edit then Seen', () => {
+    const mainStart = row.indexOf('concert-main');
+    const actionsStart = row.indexOf('lm-concert-actions');
+    const main = row.slice(mainStart, actionsStart);
+    const actions = row.slice(actionsStart);
+
+    expect(mainStart).toBeGreaterThan(-1);
+    expect(actionsStart).toBeGreaterThan(mainStart);
+    expect(main).toMatch(/AppConcertArtistLinks/);
+    expect(main).not.toMatch(/event-row-edit|i-lucide-pencil/);
+    expect(actions).toMatch(/data-testid="event-row-edit"/);
+    expect(actions).toMatch(/i-lucide-pencil/);
+    expect(actions).toMatch(/:aria-label="`Edit \$\{concert\.artist\}`"/);
+    expect(actions).toMatch(/event-row-edit[\s\S]*AppSeenToggle/);
+    expect(row).not.toMatch(/>\s*Edit\s*</);
+  });
+
+  it('spaces name→actions at least 16px and Edit→Seen at 8px, with a 44px Edit hit target', () => {
+    const css = read('app/assets/css/main.css');
+    expect(css).toMatch(/\.lm-concert-row\s*\{[^}]*gap:\s*16px;/);
+    expect(css).toMatch(/\.lm-concert-actions\s*\{[^}]*gap:\s*8px;/);
+    expect(row).toMatch(/lm-header-icon|lm-concert-edit/);
+    expect(css).toMatch(/\.lm-concert-edit\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;|\.lm-header-icon\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/);
+  });
+
+  it('truncates long artist names so trailing actions stay visible', () => {
+    expect(row).toMatch(/AppConcertArtistLinks[\s\S]*truncate|truncate[\s\S]*AppConcertArtistLinks/);
+    expect(row).toMatch(/concert-main[^\n]*min-w-0/);
+  });
+});
+
 describe('Event page owner notes', () => {
   it('shows notes only to the owner', () => {
     expect(page).toMatch(/const ownerNotes = computed\(\(\) => \{\s*if \(!isOwner\.value\)/);
