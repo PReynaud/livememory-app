@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { souvenirStats } from '../../shared/domain/home';
 import { resolvePlace } from '../../shared/domain/place-regions';
 import { buildSouvenirPage, type SouvenirConcertInput } from '../../shared/domain/souvenirs';
+import {
+  souvenirBubbleDiameter,
+  souvenirBubblesToGeoJSON
+} from '../../shared/domain/souvenir-map-bubbles';
 
 const read = (relative: string) => readFileSync(resolve(process.cwd(), relative), 'utf8');
 
@@ -16,6 +20,31 @@ const concert = (
   place: string,
   status: SouvenirConcertInput['status'] = 'attended'
 ): SouvenirConcertInput => ({ id, artist, date, place, status });
+
+describe('souvenir map bubbles', () => {
+  it('projects region counts to GeoJSON points with sized radii', () => {
+    const geojson = souvenirBubblesToGeoJSON([
+      { label: 'Île-de-France', count: 4, latitude: 48.85, longitude: 2.35 },
+      { label: 'United Kingdom', count: 1, latitude: 52.64, longitude: -1.57 }
+    ]);
+
+    expect(geojson.type).toBe('FeatureCollection');
+    expect(geojson.features).toHaveLength(2);
+    expect(geojson.features[0]?.geometry).toEqual({
+      type: 'Point',
+      coordinates: [2.35, 48.85]
+    });
+    expect(geojson.features[0]?.properties).toMatchObject({
+      label: 'Île-de-France',
+      count: 4,
+      countLabel: '4',
+      radius: souvenirBubbleDiameter(4, 4) / 2
+    });
+    expect(geojson.features[1]?.properties?.radius).toBe(souvenirBubbleDiameter(1, 4) / 2);
+    expect(souvenirBubbleDiameter(4, 4)).toBeGreaterThan(souvenirBubbleDiameter(1, 4));
+    expect(souvenirBubblesToGeoJSON([])).toEqual({ type: 'FeatureCollection', features: [] });
+  });
+});
 
 describe('place gazetteer', () => {
   it('maps a unique French commune to its région and a foreign city to its country', () => {
@@ -218,6 +247,11 @@ describe('Your souvenirs surfaces', () => {
     expect(map).toMatch(/dark-matter-gl-style/);
     expect(map).toMatch(/NavigationControl/);
     expect(map).toMatch(/scrollZoom: false/);
+    expect(map).toMatch(/type: 'geojson'/);
+    expect(map).toMatch(/type: 'circle'/);
+    expect(map).toMatch(/type: 'symbol'/);
+    expect(map).toMatch(/ResizeObserver/);
+    expect(map).not.toMatch(/new maplibre\.Marker/);
     expect(mapTemplate).not.toMatch(/\{\{\s*bubble\.label/);
     expect(mapTemplate).not.toMatch(/bubble\.count/);
 
