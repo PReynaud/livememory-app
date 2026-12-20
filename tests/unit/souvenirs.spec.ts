@@ -195,6 +195,9 @@ describe('Your souvenirs surfaces', () => {
     expect(page).toMatch(/You went back/);
     expect(page).toMatch(/See more/);
     expect(page).toMatch(/\/souvenirs\/returning/);
+    expect(page).toMatch(/@\/utils\/artist-page/);
+    expect(page).toMatch(/artistPagePath\(artist\.name\)/);
+    expect(page).toMatch(/souvenir-returning-artist-link/);
     expect(page).toMatch(/Where you went/);
     expect(page).toMatch(/Concerts by month/);
     expect(page).toMatch(/Concerts by year/);
@@ -226,6 +229,7 @@ describe('Your souvenirs surfaces', () => {
     expect(returning).toMatch(/souvenir-returning-all/);
     expect(returning).toMatch(/artist\.key/);
     expect(returning).toMatch(/artist\.count/);
+    expect(returning).toMatch(/artistPagePath\(artist\.name\)/);
     expect(returning).not.toMatch(/\/souvenirs\/artists/);
 
     expect(nav).toMatch(/Home/);
