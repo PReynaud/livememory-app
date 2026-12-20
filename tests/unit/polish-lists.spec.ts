@@ -174,6 +174,8 @@ describe('list polish source guards', () => {
     expect(css).toMatch(/--max-w:\s*768px/);
     expect(css).toMatch(/--chrome-safe:\s*88px/);
     expect(css).toMatch(/\.lm-concert-row[\s\S]{0,200}align-items:\s*center/);
+    expect(css).toMatch(/\.lm-concert-row\s*\{[^}]*min-height:\s*44px;/);
+    expect(css).toMatch(/\.lm-concert-row\s*\{[^}]*background:\s*transparent;/);
   });
 
   it('blocks offline writes in the store with a toast and no queue', () => {

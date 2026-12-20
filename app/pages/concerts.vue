@@ -234,7 +234,7 @@ if (import.meta.server) {
           <section
             v-for="(group, index) in yearGroups"
             :key="`${group.year}-${index}`"
-            class="space-y-2.5"
+            class="space-y-3"
             data-testid="concerts-year"
             :aria-labelledby="`concerts-year-${tab}-${index}`"
           >
