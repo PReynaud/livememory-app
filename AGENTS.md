@@ -105,7 +105,7 @@ Five canonical roles, each label string equal to its name (`needs-triage`, `need
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`. Long-lived architecture decisions: [`docs/adr/`](docs/adr/README.md).
 
 ## Known pitfalls
 
