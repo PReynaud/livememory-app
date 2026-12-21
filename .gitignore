@@ -48,6 +48,14 @@ _bmad-output/planning-artifacts/prds/**/validation-report.*
 _bmad-output/planning-artifacts/architecture/**/reviews/
 *.bak
 
+# Impeccable local overrides and runtime (commit config.json, design.json, surfaces, live/config, critique ignores)
+.impeccable/config.local.json
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/build/
+.impeccable/live/sessions/
+.impeccable/reference/
+
 # Local tooling / OS
 test-results
 playwright-report

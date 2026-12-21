@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T21:22:40Z",
+  "title": "Design System: LiveMemory (Live Pulse)",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas Navy",
+        "canonical": "#081020",
+        "tonalRamp": ["#040810", "#081020", "#0c1828", "#111827", "#1F2937", "#374151", "#9CA3AF", "#F9FAFB"]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#111827",
+        "tonalRamp": ["#040810", "#081020", "#0c1828", "#111827", "#1F2937", "#374151", "#9CA3AF", "#F9FAFB"]
+      },
+      "surface-alt": {
+        "role": "neutral",
+        "displayName": "Surface Alt",
+        "canonical": "#1F2937",
+        "tonalRamp": ["#040810", "#081020", "#111827", "#1F2937", "#374151", "#4B5563", "#9CA3AF", "#F9FAFB"]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "#263042",
+        "tonalRamp": ["#081020", "#111827", "#1F2937", "#263042", "#374151", "#4B5563", "#9CA3AF", "#F9FAFB"]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Foreground",
+        "canonical": "#F9FAFB",
+        "tonalRamp": ["#081020", "#1F2937", "#4B5563", "#6B7280", "#9CA3AF", "#D1D5DB", "#F3F4F6", "#F9FAFB"]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#9CA3AF",
+        "tonalRamp": ["#081020", "#1F2937", "#4B5563", "#6B7280", "#9CA3AF", "#D1D5DB", "#F3F4F6", "#F9FAFB"]
+      },
+      "going": {
+        "role": "primary",
+        "displayName": "Going Pink",
+        "canonical": "#FF4D8A",
+        "tonalRamp": ["#4a0b22", "#7a163c", "#9a1849", "#c41d5c", "#e63674", "#FF4D8A", "#ff9dc0", "#fff1f6"]
+      },
+      "going-foreground": {
+        "role": "primary",
+        "displayName": "Going Ink",
+        "canonical": "#000000",
+        "tonalRamp": ["#000000", "#111111", "#222222", "#333333", "#555555", "#888888", "#cccccc", "#ffffff"]
+      },
+      "focus": {
+        "role": "secondary",
+        "displayName": "Focus Cyan",
+        "canonical": "#00D4FF",
+        "tonalRamp": ["#003344", "#005566", "#007788", "#0099aa", "#00bbcc", "#00D4FF", "#66e5ff", "#e6faff"]
+      },
+      "attended": {
+        "role": "neutral",
+        "displayName": "Attended Muted",
+        "canonical": "#9CA3AF",
+        "tonalRamp": ["#081020", "#1F2937", "#4B5563", "#6B7280", "#9CA3AF", "#D1D5DB", "#F3F4F6", "#F9FAFB"]
+      },
+      "destructive": {
+        "role": "tertiary",
+        "displayName": "Destructive",
+        "canonical": "#F87171",
+        "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#F87171", "#fca5a5", "#fef2f2"]
+      }
+    },
+    "typographyMeta": {
+      "sans": {
+        "displayName": "Public Sans",
+        "purpose": "Sole UI face for Live Pulse."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero and Event titles."
+      },
+      "display-sm": {
+        "displayName": "Display SM",
+        "purpose": "Secondary page titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card and row titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Supporting copy."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Place, time, stage, quiet labels."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Eyebrows and date-stack meta."
+      }
+    },
+    "shadows": [
+      {
+        "name": "going-chip-glow",
+        "value": "0 0 8px #FF4D8A66",
+        "purpose": "Confirmed Going attendance chip only; drop under reduced motion."
+      }
+    ],
+    "motion": [
+      {
+        "name": "sound-wave-bar",
+        "value": "lm-sound-wave-bar 11s ease-in-out infinite alternate",
+        "purpose": "Atmospheric backdrop bars; paused when .lm-sound-wave--paused or prefers-reduced-motion."
+      },
+      {
+        "name": "sound-wave-drift",
+        "value": "lm-sound-wave-drift 26s ease-in-out infinite alternate",
+        "purpose": "Cyan/pink glow drift behind content."
+      },
+      {
+        "name": "interactive-border",
+        "value": "border-color 0.15s ease, background-color 0.15s ease",
+        "purpose": "Card, icon, and tab hover transitions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary outline button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "44px Going outline CTA for Save and Add-to-Event actions.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Save</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border-radius: 9999px; border: 2px solid #FF4D8A; background: transparent; color: #FF4D8A; font: 600 14px/1 Public Sans, sans-serif; } .ds-btn-primary:hover { background: color-mix(in oklch, #FF4D8A 10%, transparent); } .ds-btn-primary:focus-visible { outline: 2px solid #00D4FF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Attendance Going",
+      "kind": "chip",
+      "refersTo": "attendance-going",
+      "description": "Hollow neon Going pill with restrained glow.",
+      "html": "<button class=\"ds-attendance-going\" type=\"button\" aria-pressed=\"true\">Going</button>",
+      "css": ".ds-attendance-going { display: inline-flex; height: 24px; align-items: center; border-radius: 9999px; padding: 0 8px; border: 1px solid #FF4D8A; background: transparent; color: #FF4D8A; font: 600 10px/1 Public Sans, sans-serif; box-shadow: 0 0 8px #FF4D8A66; } .ds-attendance-going:focus-visible { outline: 2px solid #00D4FF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Attendance Attended",
+      "kind": "chip",
+      "refersTo": "attendance-attended",
+      "description": "Quiet muted outline for confirmed Attended.",
+      "html": "<button class=\"ds-attendance-attended\" type=\"button\" aria-pressed=\"true\">Attended</button>",
+      "css": ".ds-attendance-attended { display: inline-flex; height: 24px; align-items: center; border-radius: 9999px; padding: 0 8px; border: 1px solid #9CA3AF; background: transparent; color: #9CA3AF; font: 600 10px/1 Public Sans, sans-serif; } .ds-attendance-attended:focus-visible { outline: 2px solid #00D4FF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Choice chip selected",
+      "kind": "chip",
+      "refersTo": "choice-chip-selected",
+      "description": "Filled Going select chip with black label.",
+      "html": "<button class=\"ds-choice-chip-selected\" type=\"button\" aria-pressed=\"true\">Festival</button>",
+      "css": ".ds-choice-chip-selected { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #FF4D8A; background: #FF4D8A; color: #000; font: 600 14px/1 Public Sans, sans-serif; } .ds-choice-chip-selected:focus-visible { outline: 2px solid #00D4FF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Standard Live Pulse surface card.",
+      "html": "<div class=\"ds-card\"><strong>Next up</strong><p>Muse — Lyon</p></div>",
+      "css": ".ds-card { background: #111827; border: 1px solid #263042; border-radius: 16px; padding: 16px; color: #F9FAFB; font: 400 15px/1.4 Public Sans, sans-serif; } .ds-card strong { display: block; font: 600 16px/1.3 Public Sans, sans-serif; margin-bottom: 4px; } .ds-card p { margin: 0; color: #9CA3AF; }"
+    },
+    {
+      "name": "Concert row",
+      "kind": "custom",
+      "refersTo": "concert-row",
+      "description": "Bill row well for a Concert inside an Event.",
+      "html": "<div class=\"ds-concert-row\"><span>Artist</span><span class=\"ds-meta\">21:00 · Main</span></div>",
+      "css": ".ds-concert-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 12px; border-radius: 12px; background: color-mix(in oklch, #081020 88%, #111827); border: 1px solid transparent; color: #F9FAFB; font: 600 15px/1.3 Public Sans, sans-serif; } .ds-meta { color: #9CA3AF; font: 400 13px/1.35 Public Sans, sans-serif; }"
+    },
+    {
+      "name": "List tab selected",
+      "kind": "chip",
+      "refersTo": "list-tab-selected",
+      "description": "Selected list tab with cyan border wash.",
+      "html": "<button class=\"ds-list-tab-selected\" type=\"button\" aria-selected=\"true\">Upcoming</button>",
+      "css": ".ds-list-tab-selected { min-height: 44px; padding: 0 13px; border-radius: 12px; border: 2px solid #00D4FF; background: color-mix(in oklch, #00D4FF 6%, #111827); color: #F9FAFB; font: 600 14px/1 Public Sans, sans-serif; } .ds-list-tab-selected:focus-visible { outline: 2px solid #00D4FF; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Live Pulse Stage",
+    "overview": "LiveMemory should feel like a dark streaming music product, not a spreadsheet and not a social network. The canvas is deep navy; type is bright and scannable; cards lift slightly above the canvas; chrome frosts at the thumb. Without album art on list surfaces, contrast and type do the work imagery would do in a Tidal- or Spotify-family home.\n\nChroma is sparse and intentional: pink Going (#FF4D8A) for attendance and primary actions; cyan (#00D4FF) only for focus rings and active chrome. Most of the UI stays navy / white / muted. Do not invent a second brand or rainbow of badge colors.",
+    "keyCharacteristics": [
+      "Navy canvas #081020 with navy surfaces #111827 / #1F2937",
+      "Cyan focus and selected chrome only; pink for Going / primary meaning",
+      "Public Sans throughout; generous titles over dense rows",
+      "lm-* primitives in app/assets/css/main.css as the implementation source of truth",
+      "Frosted glass nav and sheets; flat tonal layering instead of card drop shadows"
+    ],
+    "rules": [
+      {
+        "name": "The Two Hues Rule",
+        "body": "Pink means Going / primary action. Cyan means focus / active chrome. No other brand hues as component colors (violet may appear only as a decorative atmosphere stop, never as a chip or button token).",
+        "section": "colors"
+      },
+      {
+        "name": "The Sparse Chroma Rule",
+        "body": "Most UI stays navy / white / muted. Pink appears as sparse touches by role (outline CTA, neon Going badge, filled select chip), never as a filled page theme.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do keep Live Pulse tokens (--bg, --surface, --focus, Going #FF4D8A) and lm-* primitives when extending UI.",
+      "Do use cyan only for focus rings and active/selected chrome.",
+      "Do use pink for Going meaning, outline primary CTAs, and selected choice chips.",
+      "Do honor prefers-reduced-motion for atmosphere and Going glow.",
+      "Do route non-trivial compositions through Design before workers ship UI."
+    ],
+    "donts": [
+      "Don't invent a new palette, font stack, or card language outside Live Pulse.",
+      "Don't use cyan as a Going / primary fill or pink as the active-nav color.",
+      "Don't nest cards inside cards or add decorative radial halos that fight scan.",
+      "Don't wire npx impeccable detect into CI without an explicit later decision.",
+      "Don't draw held product chrome (friends, tickets, photos, discovery search, filled glowing primary as default Save)."
+    ]
+  }
+}
