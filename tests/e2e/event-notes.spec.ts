@@ -52,6 +52,7 @@ test('shows owner notes on the Event page and hides them from a joiner', async (
 
   try {
     const session = await signInRest(owner);
+    // Keep these nights in the future so the single-night Going chip stays visible.
     const night = await postJson<{ id: string }[]>(session, `${session.supabaseUrl}/rest/v1/events`, {
       kind: 'single_night',
       name: 'Notes Night',
