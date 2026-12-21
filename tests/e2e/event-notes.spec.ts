@@ -52,11 +52,12 @@ test('shows owner notes on the Event page and hides them from a joiner', async (
 
   try {
     const session = await signInRest(owner);
+    // Keep these nights in the future so the single-night Going chip stays visible.
     const night = await postJson<{ id: string }[]>(session, `${session.supabaseUrl}/rest/v1/events`, {
       kind: 'single_night',
       name: 'Notes Night',
-      start_date: '2026-12-20',
-      end_date: '2026-12-20',
+      start_date: '2099-12-01',
+      end_date: '2099-12-01',
       place: 'Lyon'
     });
     const nightId = night[0]!.id;
@@ -64,7 +65,7 @@ test('shows owner notes on the Event page and hides them from a joiner', async (
     await addConcertWithNote(session, {
       eventId: nightId,
       artist: 'The Lanterns',
-      date: '2026-12-20',
+      date: '2099-12-01',
       place: 'Lyon',
       notes: 'Front row, bring earplugs.'
     });
@@ -72,19 +73,19 @@ test('shows owner notes on the Event page and hides them from a joiner', async (
     const festival = await postJson<{ id: string }[]>(session, `${session.supabaseUrl}/rest/v1/events`, {
       kind: 'festival',
       name: 'Notes Festival',
-      start_date: '2026-12-21',
-      end_date: '2026-12-22',
+      start_date: '2099-12-21',
+      end_date: '2099-12-22',
       place: 'Nantes'
     });
     const festivalId = festival[0]!.id;
     await addConcertWithNote(session, {
       eventId: festivalId,
       artist: 'Aurora Fields',
-      date: '2026-12-21',
+      date: '2099-12-21',
       place: 'Nantes',
       notes: 'Main stage at seven.'
     });
-    await addConcertWithNote(session, { eventId: festivalId, artist: 'Glass Harbour', date: '2026-12-22', place: 'Nantes' });
+    await addConcertWithNote(session, { eventId: festivalId, artist: 'Glass Harbour', date: '2099-12-22', place: 'Nantes' });
 
     const ownerContext = await browser.newContext();
     const ownerPage = await ownerContext.newPage();

@@ -13,8 +13,10 @@ export default defineNuxtConfig({
     autoImport: false
   },
 
+  // Playwright sets NUXT_DEVTOOLS=0; a hard-coded true ignores that and leaves the
+  // DevTools overlay intercepting modal/sheet clicks in e2e.
   devtools: {
-    enabled: true
+    enabled: process.env.NUXT_DEVTOOLS !== '0'
   },
 
   css: ['~/assets/css/main.css'],
