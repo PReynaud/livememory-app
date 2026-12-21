@@ -141,8 +141,8 @@ test('shows empty history when opening a going-only artist and keeps Edit separa
   const events = await postJson<{ id: string }[]>(`${session.supabaseUrl}/rest/v1/events`, session.headers, {
     kind: 'single_night',
     name: 'Going Night',
-    start_date: '2026-12-20',
-    end_date: '2026-12-20',
+    start_date: '2099-12-01',
+    end_date: '2099-12-01',
     place: 'Paris'
   });
   const eventId = events[0]?.id;
@@ -152,7 +152,7 @@ test('shows empty history when opening a going-only artist and keeps Edit separa
   const concerts = await postJson<{ id: string }[]>(concertsRest(session.supabaseUrl), session.headers, {
     event_id: eventId,
     artist: 'Future Act',
-    date: '2026-12-20',
+    date: '2099-12-01',
     place: 'Paris'
   });
   const concertId = concerts[0]?.id;
