@@ -328,7 +328,7 @@ describe('Home Coming up card anatomy', () => {
     expect(formatVenueLine(null, null)).toBe('');
   });
 
-  it('shows one date badge with the time beside it and no day header or row clock on featured nights', () => {
+  it('shows one date badge with the earliest clock and keeps per-row clocks trailing except on featured nights', () => {
     const card = read('app/components/AppEventCard.vue');
     expect(card).toMatch(/hideAttendance\?: boolean/);
     expect(card).toMatch(/earliestConcertClock/);
@@ -336,7 +336,11 @@ describe('Home Coming up card anatomy', () => {
     expect(card).toMatch(/formatVenueLine\(concertStageName\.value, concert\.value\.place\)/);
     expect(card).toMatch(/formatVenueLine\(sharedStageName\.value, props\.event\.place\)/);
     expect(card).toMatch(/if \(props\.featured && isNight\.value\) \{\s*return false;/);
+    expect(card).toMatch(/const showRowClock = computed\(\(\) => !\(props\.featured && isNight\.value\)\)/);
     expect(card).toMatch(/v-if="showRowClock && row\.time"/);
+    expect(card).toMatch(/data-testid="event-card-row-time"/);
+    expect(card).toMatch(/lm-concert-actions/);
+    expect(card).not.toMatch(/eventNameDiffersFromArtist/);
   });
 });
 
@@ -477,9 +481,23 @@ describe('Home featured and stats surfaces', () => {
 
     const card = read('app/components/AppEventCard.vue');
     expect(card).toMatch(/lm-card|border-\[#2E2E2E\]/);
-    expect(card).toMatch(/lm-concert-row|--well/);
+    expect(card).toMatch(/lm-concert-row/);
+    expect(card).toMatch(/space-y-2/);
+    expect(card).toMatch(/isHero \? 'lm-hero p-5' : 'p-3'/);
+    expect(card).toMatch(/border-b border-\[var\(--hairline\)\] pb-3"/);
+    expect(card).not.toMatch(/eventNameDiffersFromArtist/);
     expect(card).not.toMatch(/card-spotlight/);
     expect(card).not.toMatch(/py-1\.5/);
+
+    const css = read('app/assets/css/main.css');
+    expect(css).toMatch(/\.lm-concert-row\s*\{[^}]*min-height:\s*44px;/);
+    expect(css).toMatch(/\.lm-concert-row\s*\{[^}]*background:\s*transparent;/);
+    expect(css).toMatch(/\.lm-concert-row\s*\{[^}]*gap:\s*16px;/);
+    expect(css).toMatch(/\.lm-concert-actions\s*\{[^}]*gap:\s*8px;/);
+
+    const concerts = read('app/pages/concerts.vue');
+    expect(concerts).toMatch(/class="space-y-3"/);
+    expect(concerts).not.toMatch(/space-y-2\.5/);
   });
 
   it('places Last night between Coming up and souvenirs without featured or window ranking', () => {

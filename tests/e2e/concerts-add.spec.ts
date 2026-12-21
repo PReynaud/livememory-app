@@ -110,7 +110,8 @@ test('adds a festival concert on a picked day and groups it', async ({ authentic
   await expect(compact.getByText('The Last Dinner Party')).toBeVisible();
   await expect(compact.getByTestId('event-card-meta')).toHaveText('Paris');
   await expect(compact.getByTestId('event-card-date')).toHaveText('22/08/2026');
-  await expect(compact.getByText('Rock Week')).toBeVisible();
+  await expect(compact.getByText('Rock Week')).toHaveCount(0);
+  await expect(compact.getByRole('link', { name: /Open event, Rock Week/ })).toBeVisible();
   await expect(authenticatedPage.getByText('Saturday 22 Aug')).toHaveCount(0);
 });
 

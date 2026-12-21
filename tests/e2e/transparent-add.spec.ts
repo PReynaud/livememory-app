@@ -23,7 +23,8 @@ test('logs a past one-performer show from nav Add without picking an Event', asy
   await expect(compact.getByTestId('artist-entry-link')).toContainText('Justice');
   await expect(compact.getByTestId('event-card-meta')).toHaveText('Berghain, Berlin · 20:15');
   await expect(compact.getByTestId('event-card-date')).toHaveText('10/08/2026');
-  await expect(compact.getByText('Concerts on 10/08/2026 at Berghain, Berlin')).toBeVisible();
+  await expect(compact.getByText('Concerts on 10/08/2026 at Berghain, Berlin')).toHaveCount(0);
+  await expect(compact.getByRole('link', { name: /Open event, Concerts on 10\/08\/2026 at Berghain, Berlin/ })).toBeVisible();
   await expect(authenticatedPage.locator('[data-event-card="group"]')).toHaveCount(0);
 
   await expect(compact.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(0);

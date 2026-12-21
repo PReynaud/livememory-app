@@ -58,13 +58,22 @@ describe('Event bill concert-row Edit (Composition B)', () => {
     const css = read('app/assets/css/main.css');
     expect(css).toMatch(/\.lm-concert-row\s*\{[^}]*gap:\s*16px;/);
     expect(css).toMatch(/\.lm-concert-actions\s*\{[^}]*gap:\s*8px;/);
-    expect(row).toMatch(/lm-header-icon|lm-concert-edit/);
-    expect(css).toMatch(/\.lm-concert-edit\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;|\.lm-header-icon\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/);
+    expect(row).toMatch(/lm-concert-edit/);
+    expect(css).toMatch(/\.lm-concert-edit\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/);
   });
 
   it('truncates long artist names so trailing actions stay visible', () => {
     expect(row).toMatch(/AppConcertArtistLinks[\s\S]*truncate|truncate[\s\S]*AppConcertArtistLinks/);
     expect(row).toMatch(/concert-main[^\n]*min-w-0/);
+  });
+
+  it('keeps Composition A flat rows with trailing clock and no nested well chrome', () => {
+    const css = read('app/assets/css/main.css');
+    expect(css).toMatch(/\.lm-concert-row\s*\{[^}]*min-height:\s*44px;/);
+    expect(css).toMatch(/\.lm-concert-row\s*\{[^}]*background:\s*transparent;/);
+    expect(row).toMatch(/data-testid="event-row-time"/);
+    expect(bill).toMatch(/class="lm-card p-3 space-y-0"/);
+    expect(bill).toMatch(/class="space-y-2"/);
   });
 });
 

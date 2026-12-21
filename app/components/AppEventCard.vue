@@ -4,7 +4,6 @@ import { useEventsStore, type ConcertRecord, type EventRecord } from '@/stores/e
 import { formatEventDateLabel } from '@/utils/event-dates';
 import {
   earliestConcertClock,
-  eventNameDiffersFromArtist,
   formatConcertClock,
   formatConcertDayLabel,
   formatConcertMetaLine,
@@ -133,7 +132,7 @@ const eventPath = computed(() => `/e/${props.event.id}`);
 <template>
   <section
     class="lm-card lm-card-interactive"
-    :class="isHero ? 'lm-hero p-5' : 'p-4'"
+    :class="isHero ? 'lm-hero p-5' : 'p-3'"
     :data-event-card="compact ? 'compact' : 'group'"
     :data-featured="featured ? 'true' : 'false'"
     :data-variant="variant ?? 'default'"
@@ -196,12 +195,6 @@ const eventPath = computed(() => `/e/${props.event.id}`);
               />
               <span>{{ compactMeta }}</span>
             </p>
-            <p
-              v-if="eventNameDiffersFromArtist(event.name, concert.artist)"
-              class="text-[13px] text-muted"
-            >
-              {{ event.name }}
-            </p>
           </a>
           <div
             v-else
@@ -231,13 +224,7 @@ const eventPath = computed(() => `/e/${props.event.id}`);
                 <span>{{ compactMeta }}</span>
               </p>
               <p
-                v-if="eventNameDiffersFromArtist(event.name, concert.artist)"
-                class="text-[13px] text-muted"
-              >
-                {{ event.name }}
-              </p>
-              <p
-                v-else-if="!compactMeta"
+                v-else
                 class="text-[13px] text-muted"
               >
                 Open event
@@ -260,7 +247,7 @@ const eventPath = computed(() => `/e/${props.event.id}`);
           />
         </div>
         <template v-else>
-          <div class="flex items-start justify-between gap-3 border-b border-[var(--hairline)] pb-3 mb-3">
+          <div class="flex items-start justify-between gap-3 border-b border-[var(--hairline)] pb-3">
             <a
               v-if="readonly"
               :href="eventPath"
@@ -317,11 +304,11 @@ const eventPath = computed(() => `/e/${props.event.id}`);
             <div
               v-for="(group, index) in groups"
               :key="group.date"
-              :class="[index > 0 ? 'mt-2.5 border-t border-[var(--hairline)] pt-2.5' : '', 'space-y-1.5']"
+              :class="[index > 0 ? 'mt-3 border-t border-[var(--hairline)] pt-3' : '', 'space-y-2']"
             >
               <p
                 v-if="showDayHeaders"
-                class="mb-1 px-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted"
+                class="mb-2 px-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted"
               >
                 {{ formatConcertDayLabel(group.date) }}
               </p>
@@ -330,41 +317,44 @@ const eventPath = computed(() => `/e/${props.event.id}`);
                 :key="row.id"
                 class="lm-concert-row"
               >
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1 overflow-hidden">
                   <AppConcertArtistLinks
                     v-if="!readonly"
                     :artist="row.artist"
                     :artists="row.artists"
-                    title-class="text-base font-semibold [overflow-wrap:anywhere]"
+                    title-class="block truncate text-base font-semibold leading-snug"
                   />
                   <AppConcertArtistLinks
                     v-else
                     :artist="row.artist"
                     :artists="row.artists"
-                    title-class="text-base font-semibold [overflow-wrap:anywhere]"
+                    title-class="block truncate text-base font-semibold leading-snug"
                     :link="false"
                   />
-                  <p
+                </div>
+                <div class="lm-concert-actions">
+                  <span
                     v-if="showRowClock && row.time"
-                    class="text-[13px] text-muted"
+                    class="shrink-0 text-[13px] font-semibold tabular-nums text-muted"
+                    data-testid="event-card-row-time"
                   >
                     {{ formatConcertClock(row.time) }}
-                  </p>
+                  </span>
+                  <AppSeenToggle
+                    v-if="showAttendance && eventsStore.concertIsPast(row)"
+                    :seen="eventsStore.concertSeen(row)"
+                    :artist="row.artist"
+                    :disabled="eventsStore.isAttendanceBusy(row.id)"
+                    @click="void eventsStore.toggleSeen(row)"
+                  />
+                  <AppAttendanceChip
+                    v-else-if="showAttendance && event.kind === 'festival'"
+                    :status="eventsStore.attendanceStatus(row.id)"
+                    :is-past="eventsStore.concertIsPast(row)"
+                    :disabled="eventsStore.isAttendanceBusy(row.id)"
+                    @click="void eventsStore.cycleAttendance(row)"
+                  />
                 </div>
-                <AppSeenToggle
-                  v-if="showAttendance && eventsStore.concertIsPast(row)"
-                  :seen="eventsStore.concertSeen(row)"
-                  :artist="row.artist"
-                  :disabled="eventsStore.isAttendanceBusy(row.id)"
-                  @click="void eventsStore.toggleSeen(row)"
-                />
-                <AppAttendanceChip
-                  v-else-if="showAttendance && event.kind === 'festival'"
-                  :status="eventsStore.attendanceStatus(row.id)"
-                  :is-past="eventsStore.concertIsPast(row)"
-                  :disabled="eventsStore.isAttendanceBusy(row.id)"
-                  @click="void eventsStore.cycleAttendance(row)"
-                />
               </div>
             </div>
           </template>
