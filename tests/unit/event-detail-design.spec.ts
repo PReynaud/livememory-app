@@ -31,6 +31,54 @@ describe('Event page Live Pulse header', () => {
     const css = read('app/assets/css/main.css');
     expect(css).toMatch(/\.lm-header-icon\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/);
   });
+
+  it('places NIGHT and Edit/Share on one chrome row, then title beside the date-stack', () => {
+    const kindAt = header.indexOf('eventKindLabel');
+    const actionsAt = header.indexOf('lm-header-actions');
+    const titleAt = header.indexOf('<h1');
+    const dateAt = header.indexOf('<AppDateStack');
+    const venueAt = header.indexOf('event-header-place');
+    const goingAt = header.indexOf('showNightGoingChip');
+
+    expect(kindAt).toBeGreaterThan(-1);
+    expect(actionsAt).toBeGreaterThan(kindAt);
+    expect(titleAt).toBeGreaterThan(actionsAt);
+    expect(dateAt).toBeGreaterThan(titleAt);
+    expect(venueAt).toBeGreaterThan(dateAt);
+    expect(goingAt).toBeGreaterThan(venueAt);
+    expect(header).toMatch(/lm-event-header-chrome[\s\S]*eventKindLabel[\s\S]*lm-header-actions/);
+    expect(header).toMatch(/lm-event-header-title[\s\S]*<h1[\s\S]*AppDateStack/);
+    expect(header.slice(titleAt, dateAt)).not.toMatch(/lm-header-actions|Edit event|Share event/);
+  });
+
+  it('gives the title the remaining row beside a 60px date-stack and keeps wrap allowed', () => {
+    const css = read('app/assets/css/main.css');
+    expect(header).toMatch(/<h1[^>]*overflow-wrap:anywhere/);
+    expect(header).toMatch(/<h1[^>]*text-\[34px\]/);
+    expect(header).toMatch(/<h1[^>]*leading-\[1\.1\]/);
+    expect(css).toMatch(/\.lm-event-header-chrome\s*\{[^}]*gap:\s*16px;/);
+    expect(css).toMatch(/\.lm-event-header-title\s*\{[^}]*gap:\s*16px;/);
+    expect(css).toMatch(/\.lm-event-header-title\s*\{[^}]*align-items:\s*flex-start;/);
+    expect(css).toMatch(/\.lm-event-header h1\s*\{[^}]*flex:\s*1;[^}]*min-width:\s*0;/);
+    expect(css).toMatch(/\.lm-date-stack\[data-size="lg"\]\s*\{[^}]*width:\s*60px;/);
+    expect(css).toMatch(/\.lm-event-header\s*\{[^}]*background:\s*transparent;/);
+  });
+
+  it('spaces venue 8px under the title and Going 8px under the venue', () => {
+    const css = read('app/assets/css/main.css');
+    expect(css).toMatch(/\.lm-event-header-venue\s*\{[^}]*margin-top:\s*8px;/);
+    expect(css).toMatch(/\.lm-event-header-going\s*\{[^}]*margin-top:\s*8px;/);
+    expect(header).toMatch(/lm-event-header-venue/);
+    expect(header).toMatch(/lm-event-header-going/);
+    expect(header).not.toMatch(/space-y-3/);
+  });
+
+  it('keeps Share on the chrome row and gates Edit on isOwner', () => {
+    const chrome = header.slice(header.indexOf('lm-event-header-chrome'), header.indexOf('lm-event-header-title'));
+    expect(chrome).toMatch(/v-if="isOwner"[\s\S]*aria-label="Edit event"/);
+    expect(chrome).toMatch(/aria-label="Share event"/);
+    expect(header.slice(header.indexOf('lm-event-header-title'))).not.toMatch(/Edit event|Share event/);
+  });
 });
 
 describe('Event bill concert-row Edit (Composition B)', () => {
