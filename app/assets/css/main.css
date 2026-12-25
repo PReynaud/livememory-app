@@ -306,6 +306,42 @@ html {
   }
 }
 
+.lm-event-header {
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+
+.lm-event-header-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+}
+
+.lm-event-header-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.lm-event-header h1 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lm-event-header-venue {
+  margin-top: 8px;
+}
+
+.lm-event-header-going {
+  margin-top: 8px;
+}
+
 .lm-header-actions {
   display: flex;
   flex-shrink: 0;

@@ -245,36 +245,11 @@ const leaveThisEvent = async () => {
 <template>
   <UContainer class="py-8 max-w-3xl space-y-5">
     <template v-if="currentEvent">
-      <header class="lm-event-header space-y-3">
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0 flex-1">
-            <p class="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
-              {{ eventKindLabel }}
-            </p>
-            <div class="flex items-start justify-between gap-3">
-              <h1 class="min-w-0 text-[34px] font-bold tracking-tight leading-[1.1] [overflow-wrap:anywhere]">
-                {{ currentEvent.name }}
-              </h1>
-              <AppDateStack
-                class="shrink-0"
-                :date="currentEvent.start_date"
-                :end-date="currentEvent.end_date"
-                size="lg"
-              />
-            </div>
-            <p
-              v-if="headerPlace"
-              class="mt-2 flex max-w-[44ch] items-start gap-1.5 text-[15px] leading-[1.45] text-muted"
-            >
-              <UIcon
-                name="i-lucide-map-pin"
-                class="mt-[3px] size-4 shrink-0"
-                aria-hidden="true"
-              />
-              <span data-testid="event-header-place">{{ headerPlace }}</span>
-            </p>
-            <span class="sr-only">{{ formatEventDateLabel(currentEvent) }}</span>
-          </div>
+      <header class="lm-event-header">
+        <div class="lm-event-header-chrome">
+          <p class="min-w-0 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+            {{ eventKindLabel }}
+          </p>
           <div class="lm-header-actions">
             <button
               v-if="isOwner"
@@ -305,13 +280,40 @@ const leaveThisEvent = async () => {
             </button>
           </div>
         </div>
-        <AppAttendanceChip
+        <div class="lm-event-header-title">
+          <h1 class="text-[34px] font-bold tracking-tight leading-[1.1] [overflow-wrap:anywhere]">
+            {{ currentEvent.name }}
+          </h1>
+          <AppDateStack
+            class="shrink-0"
+            :date="currentEvent.start_date"
+            :end-date="currentEvent.end_date"
+            size="lg"
+          />
+        </div>
+        <p
+          v-if="headerPlace"
+          class="lm-event-header-venue flex max-w-[44ch] items-start gap-1.5 text-[15px] leading-[1.45] text-muted"
+        >
+          <UIcon
+            name="i-lucide-map-pin"
+            class="mt-[3px] size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <span data-testid="event-header-place">{{ headerPlace }}</span>
+        </p>
+        <span class="sr-only">{{ formatEventDateLabel(currentEvent) }}</span>
+        <div
           v-if="showNightGoingChip"
-          :status="eventsStore.eventGoingStatus(currentEvent.id)"
-          :is-past="nightIsPast"
-          :disabled="eventsStore.isEventGoingBusy(currentEvent.id)"
-          @click="void eventsStore.cycleEventGoing(currentEvent.id)"
-        />
+          class="lm-event-header-going"
+        >
+          <AppAttendanceChip
+            :status="eventsStore.eventGoingStatus(currentEvent.id)"
+            :is-past="nightIsPast"
+            :disabled="eventsStore.isEventGoingBusy(currentEvent.id)"
+            @click="void eventsStore.cycleEventGoing(currentEvent.id)"
+          />
+        </div>
       </header>
 
       <section
