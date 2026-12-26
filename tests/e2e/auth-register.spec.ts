@@ -34,6 +34,46 @@ test('registers with username and lands on a branded Home', async ({ page }) => 
   }
 });
 
+test('signs in from the landing and lands on Home', async ({ page }) => {
+  const account = await createE2EAccountForTest('signin-from-landing');
+
+  try {
+    await page.goto('/');
+    await waitForNuxtHydration(page);
+    await page.getByRole('link', { name: 'Sign in' }).first().click();
+    await expect(page).toHaveURL(/\/login/);
+    await page.getByLabel('Email').fill(account.email);
+    await page.locator('input[name="password"]').fill(account.password);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+  } finally {
+    await deleteE2EAccountForTest(account.userId);
+  }
+});
+
+test('signs up from the landing and lands on Home', async ({ page }) => {
+  const account = generateE2EAccountData('signup-from-landing');
+
+  try {
+    await page.goto('/');
+    await waitForNuxtHydration(page);
+    await page.getByRole('link', { name: 'Sign in' }).first().click();
+    await expect(page).toHaveURL(/\/login/);
+    await page.getByRole('button', { name: 'Need an account? Sign up' }).click();
+    await page.getByLabel('Email').fill(account.email);
+    await page.getByLabel('Username').fill(account.username);
+    await page.locator('input[name="password"]').fill(account.password);
+    await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+  } finally {
+    await deleteE2EAccountByEmail(account.email);
+  }
+});
+
 test('rejects a username that differs only by case from an existing one', async ({ page }) => {
   const taken = await createE2EAccountForTest('register-collision', 'Taken_User');
   const challenger = generateE2EAccountData('register-collision-new');

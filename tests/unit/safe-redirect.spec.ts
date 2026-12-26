@@ -12,4 +12,15 @@ describe('getSafeInternalPath', () => {
       .toBe('/oauth/authorize?redirect_uri=http://127.0.0.1/oauth/callback');
     expect(getSafeInternalPath('/oauth/authorize/http://evil.example')).toBe('/home');
   });
+
+  it('maps guest-only destinations to Home so post-auth land is never the public landing', () => {
+    expect(getSafeInternalPath('/')).toBe('/home');
+    expect(getSafeInternalPath('/?from=landing')).toBe('/home');
+    expect(getSafeInternalPath('/login')).toBe('/home');
+    expect(getSafeInternalPath('/confirm')).toBe('/home');
+    expect(getSafeInternalPath('/signup')).toBe('/home');
+    expect(getSafeInternalPath('/register')).toBe('/home');
+    expect(getSafeInternalPath('/u/ada')).toBe('/u/ada');
+    expect(getSafeInternalPath('/concerts')).toBe('/concerts');
+  });
 });

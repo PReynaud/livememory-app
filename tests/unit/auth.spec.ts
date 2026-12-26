@@ -109,3 +109,14 @@ describe('guest header', () => {
     expect(source).toContain('label="Sign in"');
   });
 });
+
+describe('signed-in landing', () => {
+  it('sends a signed-in visit to the public root on to Home', () => {
+    const page = readFileSync(resolve(process.cwd(), 'app/pages/index.vue'), 'utf8');
+    const middleware = readFileSync(resolve(process.cwd(), 'app/middleware/signed-in-home.ts'), 'utf8');
+
+    expect(page).toContain('signed-in-home');
+    expect(middleware).toContain('getSession');
+    expect(middleware).toContain('navigateTo(\'/home\')');
+  });
+});

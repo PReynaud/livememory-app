@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useRuntimeConfig } from '#imports';
+import { definePageMeta, useRuntimeConfig } from '#imports';
+
+definePageMeta({
+  middleware: 'signed-in-home'
+});
 
 const config = useRuntimeConfig();
 const appName = computed(() => config.public.appName);

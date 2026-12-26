@@ -6,12 +6,8 @@ test('logs in with a generated account and allows logout from Profile', async ({
 
   await authenticatedPage.goto('/');
   await waitForNuxtHydration(authenticatedPage);
-
-  const guestHeader = authenticatedPage.getByRole('banner');
-  await expect(guestHeader.getByRole('link', { name: 'Home', exact: true })).toBeVisible();
-  await expect(guestHeader.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
-  await guestHeader.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(authenticatedPage).toHaveURL(/\/home/);
+  await expect(authenticatedPage.getByRole('heading', { name: 'Home' })).toBeVisible();
 
   await authenticatedPage.getByRole('link', { name: 'Profile' }).click();
   await expect(authenticatedPage).toHaveURL(/\/profile/);

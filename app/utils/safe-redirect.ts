@@ -1,3 +1,11 @@
+const GUEST_ONLY_PATHS = new Set([
+  '/',
+  '/login',
+  '/confirm',
+  '/signup',
+  '/register'
+]);
+
 export const getSafeInternalPath = (redirect: unknown, fallback = '/home'): string => {
   if (typeof redirect !== 'string') {
     return fallback;
@@ -19,6 +27,10 @@ export const getSafeInternalPath = (redirect: unknown, fallback = '/home'): stri
     || decoded.includes('\\')
     || pathOnly.includes('://')
   ) {
+    return fallback;
+  }
+
+  if (GUEST_ONLY_PATHS.has(pathOnly)) {
     return fallback;
   }
 

@@ -23,6 +23,7 @@ describe('nextLoginRedirect', () => {
       path: '/login',
       query: { redirect: '/home' }
     });
+    expect(nextLoginRedirect(login(), { fullPath: '/' })).toBeNull();
     expect(nextLoginRedirect(login(), {
       fullPath: '/oauth/authorize?redirect_uri=http://127.0.0.1/oauth/callback'
     })).toEqual({
