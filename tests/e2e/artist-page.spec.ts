@@ -93,7 +93,17 @@ test('opens artist from Event bill, shows attended co-artists, and opens the Eve
   await expect(authenticatedPage.getByTestId('artist-page-co-artists')).toContainText('Justice');
   await expect(authenticatedPage.getByTestId('artist-page-co-artists')).not.toContainText('M83');
   await expect(authenticatedPage.getByTestId('artist-page-co-artists')).not.toContainText('Phoenix');
+  await expect(authenticatedPage.getByTestId('artist-page-open-event')).toHaveAttribute('aria-label', /Open event, /);
+  await expect(authenticatedPage.getByTestId('artist-page-history')).not.toContainText('Open event');
+  await expect(authenticatedPage.getByTestId('artist-page-co-artists').getByRole('link', { name: 'View Justice' })).toBeVisible();
 
+  await authenticatedPage.getByTestId('artist-page-co-artists').getByRole('link', { name: 'View Justice' }).click();
+  await waitForNuxtHydration(authenticatedPage);
+  await expect(authenticatedPage).toHaveURL(new RegExp(`/artists/${placeNameKey('Justice')}`));
+  await expect(authenticatedPage.getByRole('heading', { level: 1, name: 'Justice' })).toBeVisible();
+
+  await authenticatedPage.goto(`/artists/${placeNameKey('Air')}`);
+  await waitForNuxtHydration(authenticatedPage);
   await authenticatedPage.getByTestId('artist-page-open-event').click();
   await waitForNuxtHydration(authenticatedPage);
   await expect(authenticatedPage).toHaveURL(new RegExp(`/e/${eventId}`));
@@ -184,8 +194,12 @@ test('shows upcoming then history when the artist has a past attended night and 
   await expect(authenticatedPage.getByTestId('artist-page-upcoming-list')).toContainText('17/01/2099');
   await expect(authenticatedPage.getByTestId('artist-page-upcoming-going')).toHaveCount(0);
   await expect(authenticatedPage.getByTestId('artist-page-upcoming')).not.toContainText('Going');
+  await expect(authenticatedPage.getByTestId('artist-page-upcoming')).not.toContainText('Open event');
+  await expect(authenticatedPage.getByTestId('artist-page-upcoming-open-event')).toHaveAttribute('aria-label', /Open event, /);
   await expect(authenticatedPage.getByTestId('artist-page-sightings')).toContainText('11/07/2019');
   await expect(authenticatedPage.getByTestId('artist-page-sightings')).toContainText('Milan');
+  await expect(authenticatedPage.getByTestId('artist-page-history')).not.toContainText('Open event');
+  await expect(authenticatedPage.getByTestId('artist-page-open-event')).toHaveAttribute('aria-label', /Open event, /);
   const upcomingBox = await authenticatedPage.getByTestId('artist-page-upcoming').boundingBox();
   const historyBox = await authenticatedPage.getByTestId('artist-page-history').boundingBox();
   expect(upcomingBox?.y ?? 0).toBeLessThan(historyBox?.y ?? 0);
@@ -229,6 +243,7 @@ test('shows empty history when opening a going-only artist and keeps Edit separa
   await expect(authenticatedPage.getByTestId('artist-page-upcoming-going')).toHaveCount(0);
   await expect(authenticatedPage.getByTestId('artist-page-upcoming')).not.toContainText('Going');
   await expect(authenticatedPage.getByTestId('artist-page-upcoming-list')).toContainText('01/12/2099');
+  await expect(authenticatedPage.getByTestId('artist-page-upcoming')).not.toContainText('Open event');
   await expect(authenticatedPage.getByTestId('artist-page-history-empty')).toContainText('No attended nights yet.');
   const upcomingBox = await authenticatedPage.getByTestId('artist-page-upcoming').boundingBox();
   const historyBox = await authenticatedPage.getByTestId('artist-page-history').boundingBox();

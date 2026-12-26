@@ -180,11 +180,15 @@ watch(routeKey, (nextKey) => {
               <li
                 v-for="night in page.upcoming"
                 :key="night.concertId"
-                class="lm-concert-row items-start"
                 :data-concert-id="night.concertId"
               >
-                <div class="min-w-0 flex-1 pr-4">
-                  <p class="text-base font-semibold leading-snug">
+                <NuxtLink
+                  :to="`/e/${night.eventId}`"
+                  class="lm-concert-row min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+                  :aria-label="`Open event, ${formatCivilDate(night.date)}`"
+                  data-testid="artist-page-upcoming-open-event"
+                >
+                  <p class="min-w-0 flex-1 text-base font-semibold leading-snug">
                     <span>{{ formatCivilDate(night.date) }}</span>
                     <span
                       v-if="night.place"
@@ -193,14 +197,11 @@ watch(routeKey, (nextKey) => {
                       · {{ night.place }}
                     </span>
                   </p>
-                </div>
-                <NuxtLink
-                  :to="`/e/${night.eventId}`"
-                  class="shrink-0 pt-1 text-[13px] font-medium text-[var(--focus)]"
-                  :aria-label="`Open event, ${formatCivilDate(night.date)}`"
-                  data-testid="artist-page-upcoming-open-event"
-                >
-                  Open event
+                  <UIcon
+                    name="i-lucide-chevron-right"
+                    class="size-4 shrink-0 text-[var(--focus)]"
+                    aria-hidden="true"
+                  />
                 </NuxtLink>
               </li>
             </ul>
@@ -235,11 +236,16 @@ watch(routeKey, (nextKey) => {
               <li
                 v-for="sighting in page.sightings"
                 :key="sighting.concertId"
-                class="lm-concert-row items-start"
+                class="space-y-1"
                 :data-concert-id="sighting.concertId"
               >
-                <div class="min-w-0 flex-1 space-y-1 pr-4">
-                  <p class="text-base font-semibold leading-snug">
+                <NuxtLink
+                  :to="`/e/${sighting.eventId}`"
+                  class="lm-concert-row min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+                  :aria-label="`Open event, ${formatCivilDate(sighting.date)}`"
+                  data-testid="artist-page-open-event"
+                >
+                  <p class="min-w-0 flex-1 text-base font-semibold leading-snug">
                     <span>{{ formatCivilDate(sighting.date) }}</span>
                     <span
                       v-if="sighting.place"
@@ -248,34 +254,31 @@ watch(routeKey, (nextKey) => {
                       · {{ sighting.place }}
                     </span>
                   </p>
-                  <p
-                    v-if="sighting.coArtists.length > 0"
-                    class="text-[13px] leading-snug text-muted"
-                    data-testid="artist-page-co-artists"
-                  >
-                    <template
-                      v-for="(coArtist, index) in sighting.coArtists"
-                      :key="coArtist.key"
-                    >
-                      <NuxtLink
-                        :to="artistPagePath(coArtist.name)"
-                        class="underline-offset-2 hover:underline"
-                        :aria-label="`View ${coArtist.name}`"
-                      >
-                        {{ coArtist.name }}
-                      </NuxtLink>
-                      <span v-if="index < sighting.coArtists.length - 1">, </span>
-                    </template>
-                  </p>
-                </div>
-                <NuxtLink
-                  :to="`/e/${sighting.eventId}`"
-                  class="shrink-0 pt-1 text-[13px] font-medium text-[var(--focus)]"
-                  :aria-label="`Open event, ${formatCivilDate(sighting.date)}`"
-                  data-testid="artist-page-open-event"
-                >
-                  Open event
+                  <UIcon
+                    name="i-lucide-chevron-right"
+                    class="size-4 shrink-0 text-[var(--focus)]"
+                    aria-hidden="true"
+                  />
                 </NuxtLink>
+                <p
+                  v-if="sighting.coArtists.length > 0"
+                  class="text-[13px] leading-snug text-muted"
+                  data-testid="artist-page-co-artists"
+                >
+                  <template
+                    v-for="(coArtist, index) in sighting.coArtists"
+                    :key="coArtist.key"
+                  >
+                    <NuxtLink
+                      :to="artistPagePath(coArtist.name)"
+                      class="underline-offset-2 hover:underline"
+                      :aria-label="`View ${coArtist.name}`"
+                    >
+                      {{ coArtist.name }}
+                    </NuxtLink>
+                    <span v-if="index < sighting.coArtists.length - 1">, </span>
+                  </template>
+                </p>
               </li>
             </ul>
           </section>
