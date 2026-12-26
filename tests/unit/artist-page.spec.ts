@@ -215,6 +215,9 @@ describe('artist page route and entry wiring', () => {
     expect(page).toMatch(/data-testid="artist-page-upcoming"/);
     expect(page).not.toMatch(/artist-page-upcoming-going/);
     expect(page).not.toMatch(/>\s*Going\s*</);
+    expect(page).not.toMatch(/>\s*Open event\s*</);
+    expect(page).toMatch(/i-lucide-chevron-right/);
+    expect(page).toMatch(/aria-label="`Open event, \$\{formatCivilDate/);
     expect(page).toMatch(/No attended nights yet\./);
     expect(page).toMatch(/0 nights attended/);
   });
