@@ -213,7 +213,8 @@ describe('artist page route and entry wiring', () => {
     expect(page).not.toMatch(/min-h-16|min-h-10|min-h-8/);
     expect(page).not.toMatch(/Loading biography|No upcoming/i);
     expect(page).toMatch(/data-testid="artist-page-upcoming"/);
-    expect(page).toMatch(/data-testid="artist-page-upcoming-going"/);
+    expect(page).not.toMatch(/artist-page-upcoming-going/);
+    expect(page).not.toMatch(/>\s*Going\s*</);
     expect(page).toMatch(/No attended nights yet\./);
     expect(page).toMatch(/0 nights attended/);
   });

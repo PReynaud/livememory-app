@@ -182,7 +182,8 @@ test('shows upcoming then history when the artist has a past attended night and 
   await expect(authenticatedPage.getByTestId('artist-page-count')).toHaveText('1 night attended');
   await expect(authenticatedPage.getByTestId('artist-page-upcoming')).toBeVisible();
   await expect(authenticatedPage.getByTestId('artist-page-upcoming-list')).toContainText('17/01/2099');
-  await expect(authenticatedPage.getByTestId('artist-page-upcoming-going')).toHaveText('Going');
+  await expect(authenticatedPage.getByTestId('artist-page-upcoming-going')).toHaveCount(0);
+  await expect(authenticatedPage.getByTestId('artist-page-upcoming')).not.toContainText('Going');
   await expect(authenticatedPage.getByTestId('artist-page-sightings')).toContainText('11/07/2019');
   await expect(authenticatedPage.getByTestId('artist-page-sightings')).toContainText('Milan');
   const upcomingBox = await authenticatedPage.getByTestId('artist-page-upcoming').boundingBox();
@@ -225,7 +226,8 @@ test('shows empty history when opening a going-only artist and keeps Edit separa
   await expect(authenticatedPage.getByRole('heading', { level: 1, name: 'Future Act' })).toBeVisible();
   await expect(authenticatedPage.getByTestId('artist-page-count')).toHaveText('0 nights attended');
   await expect(authenticatedPage.getByTestId('artist-page-upcoming')).toBeVisible();
-  await expect(authenticatedPage.getByTestId('artist-page-upcoming-going')).toHaveText('Going');
+  await expect(authenticatedPage.getByTestId('artist-page-upcoming-going')).toHaveCount(0);
+  await expect(authenticatedPage.getByTestId('artist-page-upcoming')).not.toContainText('Going');
   await expect(authenticatedPage.getByTestId('artist-page-upcoming-list')).toContainText('01/12/2099');
   await expect(authenticatedPage.getByTestId('artist-page-history-empty')).toContainText('No attended nights yet.');
   const upcomingBox = await authenticatedPage.getByTestId('artist-page-upcoming').boundingBox();
