@@ -194,23 +194,14 @@ watch(routeKey, (nextKey) => {
                     </span>
                   </p>
                 </div>
-                <div class="flex shrink-0 items-center gap-2 pt-1">
-                  <span
-                    v-if="night.status === 'going'"
-                    class="inline-flex h-6 shrink-0 items-center rounded-full border border-[#FF4D8A] bg-transparent px-2 text-[10px] font-semibold leading-none text-[#FF4D8A] shadow-[0_0_8px_#FF4D8A66] motion-reduce:shadow-none motion-reduce:outline motion-reduce:outline-1 motion-reduce:outline-[#FF4D8A]"
-                    data-testid="artist-page-upcoming-going"
-                  >
-                    Going
-                  </span>
-                  <NuxtLink
-                    :to="`/e/${night.eventId}`"
-                    class="text-[13px] font-medium text-[var(--focus)]"
-                    :aria-label="`Open event, ${formatCivilDate(night.date)}`"
-                    data-testid="artist-page-upcoming-open-event"
-                  >
-                    Open event
-                  </NuxtLink>
-                </div>
+                <NuxtLink
+                  :to="`/e/${night.eventId}`"
+                  class="shrink-0 pt-1 text-[13px] font-medium text-[var(--focus)]"
+                  :aria-label="`Open event, ${formatCivilDate(night.date)}`"
+                  data-testid="artist-page-upcoming-open-event"
+                >
+                  Open event
+                </NuxtLink>
               </li>
             </ul>
           </section>
