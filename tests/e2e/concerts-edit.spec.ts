@@ -101,7 +101,7 @@ test('owner moves a Concert between two owned Events without duplicating', async
   await waitForNuxtHydration(authenticatedPage);
   await expect(authenticatedPage.locator('[data-event-card="compact"]').getByRole('button', { name: 'Seen: Justice' })).toHaveAttribute('aria-pressed', 'true');
 
-  await authenticatedPage.getByRole('link', { name: /Other Night/ }).click();
+  await authenticatedPage.getByRole('link', { name: /Open event, Other Night/ }).first().click();
 
   await authenticatedPage.getByTestId('event-row-edit').click();
   await expect(authenticatedPage.getByRole('dialog').getByPlaceholder('Private. Never on your public profile.')).toHaveValue('Back of the room.');

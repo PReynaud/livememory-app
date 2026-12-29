@@ -33,7 +33,7 @@ const createNightAndOpen = async (
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Concert added.', { exact: true })).toBeVisible();
   await gotoConcertsPeriod(page, 'upcoming');
-  await page.getByRole('link', { name: `Open event, ${input.name}` }).click();
+  await page.getByRole('link', { name: `Open event, ${input.name}` }).first().click();
   await expect(page).toHaveURL(/\/e\/[0-9a-f-]{36}$/i);
   await expect(page.getByRole('heading', { name: input.name })).toBeVisible();
 };

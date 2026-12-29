@@ -172,7 +172,7 @@ test('marks a future concert Going and a past concert Attended, then clear stays
   const concertsEye = pastCard.getByRole('button', { name: 'Seen: Fontaines D.C.' });
   await expect(concertsEye).toHaveAttribute('aria-pressed', 'true');
 
-  await pastCard.getByRole('link', { name: /Open event, Past Night/ }).click();
+  await pastCard.getByRole('link', { name: /Open event, Past Night/ }).first().click();
   await expect(authenticatedPage).toHaveURL(/\/e\/[0-9a-f-]{36}$/i);
   await expect(authenticatedPage.getByRole('button', { name: /Mark as (going|attended)/ })).toHaveCount(0);
   await expect(authenticatedPage.getByRole('button', { name: 'Seen: Fontaines D.C.' })).toHaveAttribute('aria-pressed', 'true');

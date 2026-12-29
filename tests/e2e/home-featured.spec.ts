@@ -181,7 +181,7 @@ test('features the next 1–3 upcoming Events and keeps the rest of the log on C
   await expect(authenticatedPage.getByTestId('home-stats').locator('[data-stat="events"]')).toHaveText(/0/);
   await expect(authenticatedPage.getByTestId('home-stats').locator('[data-stat="going"]')).toHaveText(/4/);
 
-  await featured.getByRole('link', { name: /Empty Soon/ }).click();
+  await featured.getByRole('link', { name: /Empty Soon/ }).first().click();
   await expect(authenticatedPage).toHaveURL(new RegExp(`/e/${emptyId}$`));
   await expect(authenticatedPage.getByRole('heading', { name: 'Empty Soon' })).toBeVisible();
 
@@ -244,7 +244,7 @@ test('uses compact artist anatomy for one Concert and grouped Event name for two
   await expect(compact).toBeVisible();
   await expect(compact.getByTestId('artist-entry-link')).toContainText('Justice');
   await expect(compact.getByText('Club Night')).toHaveCount(0);
-  await expect(compact.getByRole('link', { name: /Open event, Club Night/ })).toBeVisible();
+  await expect(compact.getByRole('link', { name: /Open event, Club Night/ }).first()).toBeVisible();
 
   await expect(group).toBeVisible();
   await expect(group.getByRole('link').filter({ hasText: 'Rock Week' })).toBeVisible();
@@ -337,10 +337,10 @@ test('counts effective attended, owned Events, and going; past nights leave feat
   await expect(stats.locator('[data-stat="going"]')).toHaveText(/2/);
 
   await gotoConcertsPeriod(authenticatedPage, 'upcoming');
-  await expect(authenticatedPage.getByRole('link', { name: /Open event, Future Night/ })).toBeVisible();
+  await expect(authenticatedPage.getByRole('link', { name: /Open event, Future Night/ }).first()).toBeVisible();
   await expect(authenticatedPage.getByText('Empty Future')).toBeVisible();
   await gotoConcertsPeriod(authenticatedPage, 'past');
-  await expect(authenticatedPage.getByRole('link', { name: /Open event, Past Night/ })).toBeVisible();
+  await expect(authenticatedPage.getByRole('link', { name: /Open event, Past Night/ }).first()).toBeVisible();
   await expect(authenticatedPage.getByText('Fontaines D.C.')).toBeVisible();
 });
 
@@ -373,7 +373,7 @@ test('hides Last night until an attended Concert exists, then shows a compact Ev
   await expect(compact).toBeVisible();
   await expect(compact.getByTestId('artist-entry-link')).toContainText('Fontaines D.C.');
   await expect(compact.getByText('Archive Night')).toHaveCount(0);
-  await expect(compact.getByRole('link', { name: /Open event, Archive Night/ })).toBeVisible();
+  await expect(compact.getByRole('link', { name: /Open event, Archive Night/ }).first()).toBeVisible();
 
   await compact.locator('a[href^="/e/"]').first().click();
   await expect(authenticatedPage).toHaveURL(new RegExp(`/e/${nightId}$`));

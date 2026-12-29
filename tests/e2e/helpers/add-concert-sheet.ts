@@ -56,7 +56,7 @@ const openCreatedEventFromConcerts = async (
 ) => {
   await expect(concertAddedToast(page)).toBeVisible();
   await gotoConcertsPeriod(page, input.date >= parisToday() ? 'upcoming' : 'past');
-  const eventLink = page.getByRole('link', { name: new RegExp(`Open event, ${input.name}`) });
+  const eventLink = page.getByRole('link', { name: new RegExp(`Open event, ${input.name}`) }).first();
   await expect(eventLink).toBeVisible();
   await eventLink.click();
   await expect(page).toHaveURL(/\/e\/[0-9a-f-]{36}$/i);

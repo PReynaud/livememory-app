@@ -138,11 +138,9 @@ const eventPath = computed(() => `/e/${props.event.id}`);
     :data-variant="variant ?? 'default'"
   >
     <div :class="stackDate ? 'flex items-start gap-3' : ''">
-      <component
-        :is="readonly ? 'a' : 'NuxtLink'"
-        v-if="stackDate"
-        :href="readonly ? eventPath : undefined"
-        :to="readonly ? undefined : eventPath"
+      <a
+        v-if="stackDate && readonly"
+        :href="eventPath"
         class="flex shrink-0 flex-col items-center gap-1.5"
         :aria-label="`Open event, ${event.name}`"
       >
@@ -162,7 +160,30 @@ const eventPath = computed(() => `/e/${props.event.id}`);
         >
           {{ stackClock }}
         </span>
-      </component>
+      </a>
+      <NuxtLink
+        v-else-if="stackDate"
+        :to="eventPath"
+        class="flex shrink-0 flex-col items-center gap-1.5"
+        :aria-label="`Open event, ${event.name}`"
+      >
+        <AppDateStack
+          :date="stackDate"
+          :end-date="stackEndDate"
+          :size="isHero ? 'lg' : 'sm'"
+        />
+        <span
+          class="sr-only"
+          data-testid="event-card-date"
+        >{{ stackDateLabel }}</span>
+        <span
+          v-if="stackClock"
+          class="text-[13px] font-semibold tabular-nums text-muted"
+          data-testid="event-card-time"
+        >
+          {{ stackClock }}
+        </span>
+      </NuxtLink>
       <div
         class="min-w-0 flex-1"
         :class="compact ? '' : 'space-y-3'"
@@ -207,7 +228,7 @@ const eventPath = computed(() => `/e/${props.event.id}`);
             />
             <NuxtLink
               :to="eventPath"
-              class="block space-y-1"
+              class="flex min-h-11 flex-col justify-center space-y-1"
               :aria-label="`Open event, ${event.name}`"
             >
               <p
@@ -273,7 +294,7 @@ const eventPath = computed(() => `/e/${props.event.id}`);
             <NuxtLink
               v-else
               :to="eventPath"
-              class="min-w-0 flex-1 space-y-1"
+              class="min-h-11 min-w-0 flex-1 space-y-1"
             >
               <p :class="titleClass">
                 {{ event.name }}

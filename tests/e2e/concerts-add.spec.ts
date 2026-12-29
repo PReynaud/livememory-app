@@ -111,7 +111,7 @@ test('adds a festival concert on a picked day and groups it', async ({ authentic
   await expect(compact.getByTestId('event-card-meta')).toHaveText('Paris');
   await expect(compact.getByTestId('event-card-date')).toHaveText('22/08/2026');
   await expect(compact.getByText('Rock Week')).toHaveCount(0);
-  await expect(compact.getByRole('link', { name: /Open event, Rock Week/ })).toBeVisible();
+  await expect(compact.getByRole('link', { name: /Open event, Rock Week/ }).first()).toBeVisible();
   await expect(authenticatedPage.getByText('Saturday 22 Aug')).toHaveCount(0);
 });
 
@@ -133,10 +133,10 @@ test('opens Add from nav, creates a New night with a concert, and persists', asy
   await expectConcertAddedToast(authenticatedPage);
   await authenticatedPage.getByRole('link', { name: 'Concerts' }).click();
   await expect(authenticatedPage).toHaveURL(/\/concerts/);
-  await expect(authenticatedPage.getByRole('link', { name: /Warehouse/ })).toBeVisible();
+  await expect(authenticatedPage.getByRole('link', { name: /Open event, Warehouse/ }).first()).toBeVisible();
   await expect(authenticatedPage.getByText('Local Band', { exact: true })).toBeVisible();
 
-  const eventLink = authenticatedPage.getByRole('link', { name: /Warehouse/ });
+  const eventLink = authenticatedPage.getByRole('link', { name: /Open event, Warehouse/ }).first();
   await eventLink.click();
   await expect(authenticatedPage).toHaveURL(/\/e\/[0-9a-f-]{36}$/i);
   const eventPath = new URL(authenticatedPage.url()).pathname;
@@ -188,7 +188,7 @@ test('creates a New festival from the Add sheet on a non-start day', async ({ au
 
   await expectConcertAddedToast(authenticatedPage);
   await gotoConcertsPeriod(authenticatedPage, 'past');
-  await authenticatedPage.getByRole('link', { name: /Rock en Seine/ }).click();
+  await authenticatedPage.getByRole('link', { name: /Open event, Rock en Seine/ }).first().click();
   await expect(authenticatedPage.getByText('Justice')).toBeVisible();
   await expect(authenticatedPage.getByText('Friday 21 Aug')).toBeVisible();
 });

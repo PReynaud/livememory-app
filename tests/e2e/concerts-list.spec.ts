@@ -19,8 +19,8 @@ test('filters Concerts by type and keeps filters when switching tabs', async ({ 
 
   await gotoConcertsPeriod(authenticatedPage, 'upcoming');
   await waitForNuxtHydration(authenticatedPage);
-  await expect(authenticatedPage.getByRole('link', { name: /Club Night/ })).toBeVisible();
-  await expect(authenticatedPage.getByRole('link', { name: /Rock Week/ })).toBeVisible();
+  await expect(authenticatedPage.getByRole('link', { name: /Club Night/ }).first()).toBeVisible();
+  await expect(authenticatedPage.getByRole('link', { name: /Rock Week/ }).first()).toBeVisible();
 
   await authenticatedPage.getByTestId('concert-filter-open').click();
   const sheet = authenticatedPage.getByRole('dialog');
@@ -30,7 +30,7 @@ test('filters Concerts by type and keeps filters when switching tabs', async ({ 
   await expect(sheet).toHaveCount(0);
   await expect(authenticatedPage.getByLabel('Notifications (F8)')).toContainText('1 filter applied.');
   await expect(authenticatedPage.getByRole('button', { name: 'Remove filter Festival' })).toBeVisible();
-  await expect(authenticatedPage.getByRole('link', { name: /Rock Week/ })).toBeVisible();
+  await expect(authenticatedPage.getByRole('link', { name: /Rock Week/ }).first()).toBeVisible();
   await expect(authenticatedPage.getByRole('link', { name: /Club Night/ })).toHaveCount(0);
 
   await authenticatedPage.getByRole('tab', { name: /Souvenirs/ }).click();
@@ -39,7 +39,7 @@ test('filters Concerts by type and keeps filters when switching tabs', async ({ 
 
   await authenticatedPage.getByRole('tab', { name: /Coming up/ }).click();
   await expect(authenticatedPage.getByRole('button', { name: 'Remove filter Festival' })).toBeVisible();
-  await expect(authenticatedPage.getByRole('link', { name: /Rock Week/ })).toBeVisible();
+  await expect(authenticatedPage.getByRole('link', { name: /Rock Week/ }).first()).toBeVisible();
   await expect(authenticatedPage.getByRole('link', { name: /Club Night/ })).toHaveCount(0);
 });
 
@@ -56,10 +56,10 @@ test('groups the Concerts list under year headings in list order', async ({ auth
   await expect(years.getByRole('heading', { level: 2 })).toHaveText(['2025', '2024']);
 
   const year2025 = authenticatedPage.getByRole('region', { name: '2025' });
-  await expect(year2025.getByRole('link', { name: /Moonrise Night/ })).toBeVisible();
-  await expect(year2025.getByRole('link', { name: /Solar Coast Night/ })).toBeVisible();
+  await expect(year2025.getByRole('link', { name: /Moonrise Night/ }).first()).toBeVisible();
+  await expect(year2025.getByRole('link', { name: /Solar Coast Night/ }).first()).toBeVisible();
   await expect(year2025.locator('[data-variant="row"] .lm-date-stack')).toHaveCount(2);
   const year2024 = authenticatedPage.getByRole('region', { name: '2024' });
-  await expect(year2024.getByRole('link', { name: /Arctic Lane Night/ })).toBeVisible();
+  await expect(year2024.getByRole('link', { name: /Arctic Lane Night/ }).first()).toBeVisible();
   await expect(authenticatedPage.getByRole('tab', { name: /All|Favorites/ })).toHaveCount(0);
 });

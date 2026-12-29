@@ -52,7 +52,7 @@ test('MCP create_concert after Allow appears on Concerts, then revoke returns 40
   await page.getByRole('link', { name: 'Concerts' }).click();
   await waitForNuxtHydration(page);
   const nightName = transparentSingleNightName(concertDate, 'Nantes', 'Stereolux');
-  await expect(page.getByRole('link', { name: new RegExp(nightName) })).toBeVisible();
+  await expect(page.getByRole('link', { name: new RegExp(nightName) }).first()).toBeVisible();
   await expect(page.getByText('MCP Justice')).toBeVisible();
   await expect(page.getByText('21:00').first()).toBeVisible();
   await expect(page.getByText('Nantes').first()).toBeVisible();
