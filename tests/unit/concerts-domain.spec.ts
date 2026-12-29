@@ -3485,6 +3485,51 @@ describe('concert hydrate without long id lists', () => {
     expect(inCalls.filter(call => call.table === 'concerts')).toEqual([]);
   });
 
+  it('hydrates 626 Concerts when maxRows is below the Range page size', async () => {
+    const concerts: ConcertRecord[] = Array.from({ length: 626 }, (_, index) => ({
+      id: concertIdFor(index + 1),
+      event_id: index < 400 ? festivalRow.id : nightRow.id,
+      owner_id: festivalRow.owner_id,
+      artist: `Artist ${index + 1}`,
+      date: '2026-08-20',
+      time: null,
+      place: 'Paris',
+      notes: index === 0 ? 'Owner memory' : null
+    }));
+
+    const { client, inCalls } = createMockConcertsClient({
+      events: [festivalRow, nightRow],
+      concerts,
+      maxRows: 100
+    });
+
+    const listed = await listConcertsForEventIds(client, [festivalRow.id, nightRow.id]);
+    expect(listed.error).toBeNull();
+    expect(listed.data).toHaveLength(626);
+    expect(listed.data?.find(row => row.id === concertIdFor(1))?.artists).toEqual(['Artist 1']);
+    expect(listed.data?.find(row => row.id === concertIdFor(1))?.notes).toBe('Owner memory');
+    expect(listed.data?.find(row => row.id === concertIdFor(626))?.artists).toEqual(['Artist 626']);
+
+    const windowed = await listConcertsForEventIds(client, [nightRow.id]);
+    expect(windowed.error).toBeNull();
+    expect(windowed.data).toHaveLength(226);
+    expect(windowed.data?.find(row => row.id === concertIdFor(401))?.artist).toBe('Artist 401');
+    expect(windowed.data?.find(row => row.id === concertIdFor(626))?.artist).toBe('Artist 626');
+    expect(inCalls.filter(call => call.table === 'concert_artists' || call.table === 'concert_notes' || call.table === 'concerts')).toEqual([]);
+  });
+
+  it('returns an empty Event window when no Concerts are visible', async () => {
+    const { client } = createMockConcertsClient({
+      events: [nightRow],
+      concerts: [],
+      maxRows: 100
+    });
+
+    const listed = await listConcertsForEventIds(client, [nightRow.id]);
+    expect(listed.error).toBeNull();
+    expect(listed.data).toEqual([]);
+  });
+
   it('keeps multi-artist grouping ordered by position after paging', async () => {
     const concert: ConcertRecord = {
       id: concertIdFor(1),

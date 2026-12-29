@@ -282,7 +282,7 @@ const persistFailed = (error: QueryError): DomainError => ({
   message: error.message
 });
 
-/** Stay under local PostgREST max_rows (1000). Hosted max_rows is unverified. */
+/** Requested Range width. A short page is not the end: PostgREST may cap below this. */
 const HYDRATE_PAGE_SIZE = 200;
 
 const selectAllVisibleRows = async <T>(
@@ -290,7 +290,7 @@ const selectAllVisibleRows = async <T>(
 ): Promise<DomainResult<T[]>> => {
   const rows: T[] = [];
 
-  for (let from = 0; ; from += HYDRATE_PAGE_SIZE) {
+  for (let from = 0; ;) {
     const { data, error } = await query.range(from, from + HYDRATE_PAGE_SIZE - 1);
     if (error) {
       return {
@@ -300,10 +300,12 @@ const selectAllVisibleRows = async <T>(
     }
 
     const page = data ?? [];
-    rows.push(...page);
-    if (page.length < HYDRATE_PAGE_SIZE) {
+    if (page.length === 0) {
       return ok(rows);
     }
+
+    rows.push(...page);
+    from += page.length;
   }
 };
 
