@@ -18,6 +18,7 @@ import {
   type AttendanceClient,
   type AttendanceStatus
 } from '#shared/domain/attendance';
+import { civilDateInTimeZone, PARIS_TIME_ZONE } from '#shared/domain/dates';
 
 const attendanceMap = (
   rows: Array<{ concert_id: string; status: AttendanceStatus }>
@@ -95,7 +96,8 @@ export const useArtistPageStore = defineStore('artistPage', () => {
       const built = buildArtistPage(
         concertsResult.data ?? [],
         attendanceMap(attendanceResult.data ?? []),
-        normalized
+        normalized,
+        civilDateInTimeZone(new Date(), PARIS_TIME_ZONE)
       );
       page.value = built;
       return { data: built, error: null };

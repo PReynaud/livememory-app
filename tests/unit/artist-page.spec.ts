@@ -143,6 +143,61 @@ describe('buildArtistPage', () => {
     expect(page.attendedCount).toBe(0);
     expect(page.sightings).toEqual([]);
   });
+
+  it('lists future going and unset nights in upcoming soonest first without changing history', () => {
+    const page = buildArtistPage([
+      concert('past', 'Muse', '2019-07-11', 'Milan', 'e1'),
+      concert('later', 'Muse', '2027-02-01', 'Paris', 'e2'),
+      concert('soon', 'Muse', '2027-01-17', 'Lyon', 'e3'),
+      concert('unset', 'Muse', '2027-01-20', 'Nantes', 'e4'),
+      concert('missed-past', 'Muse', '2018-01-01', 'Berlin', 'e5'),
+      concert('missed-future', 'Muse', '2027-03-01', 'Lille', 'e6')
+    ], {
+      'past': 'attended',
+      'later': 'going',
+      'soon': 'going',
+      'unset': null,
+      'missed-past': 'missed',
+      'missed-future': 'missed'
+    }, 'muse', '2026-12-26');
+
+    expect(page.attendedCount).toBe(1);
+    expect(page.sightings.map(row => row.concertId)).toEqual(['past']);
+    expect(page.upcoming.map(row => row.concertId)).toEqual(['soon', 'unset', 'later']);
+    expect(page.upcoming[0]).toMatchObject({
+      eventId: 'e3',
+      date: '2027-01-17',
+      place: 'Lyon',
+      status: 'going'
+    });
+    expect(page.upcoming[1]?.status).toBeNull();
+  });
+
+  it('includes a going or unset night dated today and omits past going or unset nights', () => {
+    const page = buildArtistPage([
+      concert('today-going', 'Muse', '2026-12-26', 'Lyon', 'e1'),
+      concert('today-unset', 'Muse', '2026-12-26', 'Paris', 'e2'),
+      concert('past-going', 'Muse', '2026-12-25', 'Nantes', 'e3')
+    ], {
+      'today-going': 'going',
+      'past-going': 'going'
+    }, 'muse', '2026-12-26');
+
+    expect(page.upcoming.map(row => row.concertId)).toEqual(['today-going', 'today-unset']);
+    expect(page.sightings).toEqual([]);
+    expect(page.attendedCount).toBe(0);
+  });
+
+  it('keeps upcoming empty when the artist has only past attended nights', () => {
+    const page = buildArtistPage([
+      concert('c1', 'Air', '2026-07-11', 'Clisson', 'e1')
+    ], {
+      c1: 'attended'
+    }, 'air', '2026-12-26');
+
+    expect(page.upcoming).toEqual([]);
+    expect(page.attendedCount).toBe(1);
+  });
 });
 
 describe('artist page route and entry wiring', () => {
@@ -155,6 +210,14 @@ describe('artist page route and entry wiring', () => {
     expect(page).toMatch(/showSkeleton/);
     expect(page).toMatch(/hasInAppBack|history\.state|document\.referrer/);
     expect(page).not.toMatch(/Biography|Coming soon|Image unavailable|Discover this artist/i);
+    expect(page).not.toMatch(/min-h-16|min-h-10|min-h-8/);
+    expect(page).not.toMatch(/Loading biography|No upcoming/i);
+    expect(page).toMatch(/data-testid="artist-page-upcoming"/);
+    expect(page).not.toMatch(/artist-page-upcoming-going/);
+    expect(page).not.toMatch(/>\s*Going\s*</);
+    expect(page).not.toMatch(/>\s*Open event\s*</);
+    expect(page).toMatch(/i-lucide-chevron-right/);
+    expect(page).toMatch(/aria-label="`Open event, \$\{formatCivilDate/);
     expect(page).toMatch(/No attended nights yet\./);
     expect(page).toMatch(/0 nights attended/);
   });
@@ -214,6 +277,7 @@ describe('useArtistPageStore', () => {
     expect(store.key).toBe('air');
     expect(store.page?.preferredName).toBe('Air');
     expect(store.page?.attendedCount).toBe(1);
+    expect(store.page?.upcoming).toEqual([]);
     expect(store.page?.enrichment).toEqual({
       imageUrl: null,
       description: null,
@@ -221,6 +285,49 @@ describe('useArtistPageStore', () => {
     });
     expect(listConcertsMock).toHaveBeenCalledTimes(1);
     expect(listAttendanceMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads future going nights into upcoming without counting them as attended', async () => {
+    listConcertsMock.mockResolvedValue({
+      data: [
+        {
+          id: 'past',
+          event_id: 'e1',
+          artist: 'Muse',
+          date: '2019-07-11',
+          place: 'Milan'
+        },
+        {
+          id: 'future',
+          event_id: 'e2',
+          artist: 'Muse',
+          date: '2099-01-17',
+          place: 'Lyon'
+        }
+      ],
+      error: null
+    });
+    listAttendanceMock.mockResolvedValue({
+      data: [
+        { id: 'a1', user_id: 'u1', concert_id: 'past', status: 'attended' },
+        { id: 'a2', user_id: 'u1', concert_id: 'future', status: 'going' }
+      ],
+      error: null
+    });
+
+    const store = useArtistPageStore();
+    await store.load('Muse');
+    expect(store.page?.attendedCount).toBe(1);
+    expect(store.page?.sightings.map(row => row.concertId)).toEqual(['past']);
+    expect(store.page?.upcoming).toEqual([
+      {
+        concertId: 'future',
+        eventId: 'e2',
+        date: '2099-01-17',
+        place: 'Lyon',
+        status: 'going'
+      }
+    ]);
   });
 
   it('returns load failures and supports retry after clearing the page', async () => {

@@ -140,105 +140,150 @@ watch(routeKey, (nextKey) => {
     />
 
     <template v-else-if="showContent && page">
-      <header class="space-y-1">
-        <h1 class="text-[34px] font-bold tracking-tight leading-tight [overflow-wrap:anywhere]">
-          {{ page.preferredName }}
-        </h1>
-        <p
-          class="text-[13px] text-muted"
-          data-testid="artist-page-count"
-        >
-          {{ attendedCountLabel }}
-        </p>
-      </header>
-
-      <section
-        aria-label="About"
-        data-testid="artist-page-enrichment"
-      >
-        <div
-          class="space-y-3"
-          aria-hidden="true"
-        >
-          <div class="min-h-16 border-b border-[var(--hairline)]" />
-          <div class="min-h-10 border-b border-[var(--hairline)]" />
-          <div class="min-h-8 border-b border-[var(--hairline)]" />
-        </div>
-      </section>
-
-      <section
-        class="space-y-3"
-        aria-labelledby="artist-history-heading"
-        data-testid="artist-page-history"
-      >
-        <h2
-          id="artist-history-heading"
-          class="px-0.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted"
-        >
-          History
-        </h2>
-
-        <p
-          v-if="page.sightings.length === 0"
-          class="space-y-1 text-[15px] leading-[1.45] text-muted"
-          data-testid="artist-page-history-empty"
-        >
-          <span class="block">No attended nights yet.</span>
-          <span class="block">Mark a concert Attended and it will show up here.</span>
-        </p>
-
-        <ul
-          v-else
-          class="space-y-2"
-          data-testid="artist-page-sightings"
-        >
-          <li
-            v-for="sighting in page.sightings"
-            :key="sighting.concertId"
-            class="lm-concert-row items-start"
-            :data-concert-id="sighting.concertId"
+      <div>
+        <header class="space-y-1">
+          <h1 class="text-[34px] font-bold tracking-tight leading-tight [overflow-wrap:anywhere]">
+            {{ page.preferredName }}
+          </h1>
+          <p
+            class="text-[13px] text-muted"
+            data-testid="artist-page-count"
           >
-            <div class="min-w-0 flex-1 space-y-1 pr-4">
-              <p class="text-base font-semibold leading-snug">
-                <span>{{ formatCivilDate(sighting.date) }}</span>
-                <span
-                  v-if="sighting.place"
-                  class="font-normal text-[13px] text-muted"
-                >
-                  · {{ sighting.place }}
-                </span>
-              </p>
-              <p
-                v-if="sighting.coArtists.length > 0"
-                class="text-[13px] leading-snug text-muted"
-                data-testid="artist-page-co-artists"
-              >
-                <template
-                  v-for="(coArtist, index) in sighting.coArtists"
-                  :key="coArtist.key"
-                >
-                  <NuxtLink
-                    :to="artistPagePath(coArtist.name)"
-                    class="underline-offset-2 hover:underline"
-                    :aria-label="`View ${coArtist.name}`"
-                  >
-                    {{ coArtist.name }}
-                  </NuxtLink>
-                  <span v-if="index < sighting.coArtists.length - 1">, </span>
-                </template>
-              </p>
-            </div>
-            <NuxtLink
-              :to="`/e/${sighting.eventId}`"
-              class="shrink-0 pt-1 text-[13px] font-medium text-[var(--focus)]"
-              :aria-label="`Open event, ${formatCivilDate(sighting.date)}`"
-              data-testid="artist-page-open-event"
+            {{ attendedCountLabel }}
+          </p>
+        </header>
+
+        <div
+          class="mt-3 flex h-12 items-end border-b border-[var(--hairline)]"
+          data-testid="artist-page-enrichment"
+          aria-hidden="true"
+        />
+
+        <div class="mt-5 space-y-6">
+          <section
+            v-if="page.upcoming.length > 0"
+            class="space-y-3"
+            aria-labelledby="artist-upcoming-heading"
+            data-testid="artist-page-upcoming"
+          >
+            <h2
+              id="artist-upcoming-heading"
+              class="px-0.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted"
             >
-              Open event
-            </NuxtLink>
-          </li>
-        </ul>
-      </section>
+              Upcoming
+            </h2>
+
+            <ul
+              class="space-y-2"
+              data-testid="artist-page-upcoming-list"
+            >
+              <li
+                v-for="night in page.upcoming"
+                :key="night.concertId"
+                :data-concert-id="night.concertId"
+              >
+                <NuxtLink
+                  :to="`/e/${night.eventId}`"
+                  class="lm-concert-row min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+                  :aria-label="`Open event, ${formatCivilDate(night.date)}`"
+                  data-testid="artist-page-upcoming-open-event"
+                >
+                  <p class="min-w-0 flex-1 text-base font-semibold leading-snug">
+                    <span>{{ formatCivilDate(night.date) }}</span>
+                    <span
+                      v-if="night.place"
+                      class="font-normal text-[13px] text-muted"
+                    >
+                      · {{ night.place }}
+                    </span>
+                  </p>
+                  <UIcon
+                    name="i-lucide-chevron-right"
+                    class="size-4 shrink-0 text-[var(--focus)]"
+                    aria-hidden="true"
+                  />
+                </NuxtLink>
+              </li>
+            </ul>
+          </section>
+
+          <section
+            class="space-y-3"
+            aria-labelledby="artist-history-heading"
+            data-testid="artist-page-history"
+          >
+            <h2
+              id="artist-history-heading"
+              class="px-0.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted"
+            >
+              History
+            </h2>
+
+            <p
+              v-if="page.sightings.length === 0"
+              class="space-y-1 text-[15px] leading-[1.45] text-muted"
+              data-testid="artist-page-history-empty"
+            >
+              <span class="block">No attended nights yet.</span>
+              <span class="block">Mark a concert Attended and it will show up here.</span>
+            </p>
+
+            <ul
+              v-else
+              class="space-y-2"
+              data-testid="artist-page-sightings"
+            >
+              <li
+                v-for="sighting in page.sightings"
+                :key="sighting.concertId"
+                class="space-y-1"
+                :data-concert-id="sighting.concertId"
+              >
+                <NuxtLink
+                  :to="`/e/${sighting.eventId}`"
+                  class="lm-concert-row min-h-11 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+                  :aria-label="`Open event, ${formatCivilDate(sighting.date)}`"
+                  data-testid="artist-page-open-event"
+                >
+                  <p class="min-w-0 flex-1 text-base font-semibold leading-snug">
+                    <span>{{ formatCivilDate(sighting.date) }}</span>
+                    <span
+                      v-if="sighting.place"
+                      class="font-normal text-[13px] text-muted"
+                    >
+                      · {{ sighting.place }}
+                    </span>
+                  </p>
+                  <UIcon
+                    name="i-lucide-chevron-right"
+                    class="size-4 shrink-0 text-[var(--focus)]"
+                    aria-hidden="true"
+                  />
+                </NuxtLink>
+                <p
+                  v-if="sighting.coArtists.length > 0"
+                  class="text-[13px] leading-snug text-muted"
+                  data-testid="artist-page-co-artists"
+                >
+                  <template
+                    v-for="(coArtist, index) in sighting.coArtists"
+                    :key="coArtist.key"
+                  >
+                    <NuxtLink
+                      :to="artistPagePath(coArtist.name)"
+                      class="underline-offset-2 hover:underline"
+                      :aria-label="`View ${coArtist.name}`"
+                    >
+                      {{ coArtist.name }}
+                    </NuxtLink>
+                    <span v-if="index < sighting.coArtists.length - 1">, </span>
+                  </template>
+                </p>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </div>
     </template>
   </UContainer>
 </template>
