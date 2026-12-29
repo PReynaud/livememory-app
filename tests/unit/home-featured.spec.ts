@@ -488,6 +488,9 @@ describe('Home featured and stats surfaces', () => {
     expect(card).not.toMatch(/eventNameDiffersFromArtist/);
     expect(card).not.toMatch(/card-spotlight/);
     expect(card).not.toMatch(/py-1\.5/);
+    expect(card).not.toMatch(/:is="readonly \? 'a' : 'NuxtLink'"/);
+    expect(card).toMatch(/<NuxtLink[\s\S]*:to="eventPath"[\s\S]*AppDateStack/);
+    expect(card).toMatch(/min-h-11/);
 
     const css = read('app/assets/css/main.css');
     expect(css).toMatch(/\.lm-concert-row\s*\{[^}]*min-height:\s*44px;/);

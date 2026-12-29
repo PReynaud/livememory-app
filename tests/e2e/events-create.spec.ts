@@ -47,7 +47,7 @@ authTest('creates a festival, lists it on Concerts, and opens an empty Bill', as
   await authExpect(authenticatedPage.getByRole('link', { name: 'Concerts' })).toBeVisible();
 
   await gotoConcertsPeriod(authenticatedPage, 'past');
-  const festivalGroup = authenticatedPage.getByRole('link', { name: /Rock Week/ });
+  const festivalGroup = authenticatedPage.getByRole('link').filter({ hasText: 'Rock Week' });
   await authExpect(festivalGroup).toBeVisible();
   await authExpect(festivalGroup.getByTestId('event-card-meta')).toHaveText('Paris');
   await authExpect(authenticatedPage.locator('[data-event-card="group"]').filter({ hasText: 'Rock Week' }).getByTestId('event-card-date')).toHaveText('20/08/2026 – 22/08/2026');
@@ -72,7 +72,7 @@ authTest('creates a single_night with one date and lists a header-only group', a
   await authExpect(authenticatedPage.getByText('No concerts on this bill.')).toBeVisible();
 
   await gotoConcertsPeriod(authenticatedPage, 'past');
-  const nightGroup = authenticatedPage.getByRole('link', { name: /Club Night/ });
+  const nightGroup = authenticatedPage.getByRole('link').filter({ hasText: 'Club Night' });
   await authExpect(nightGroup).toBeVisible();
   await authExpect(nightGroup.getByTestId('event-card-meta')).toHaveText('Berlin');
   await authExpect(authenticatedPage.locator('[data-event-card="group"]').filter({ hasText: 'Club Night' }).getByTestId('event-card-date')).toHaveText('10/08/2026');
