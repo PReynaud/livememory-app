@@ -186,6 +186,14 @@ type EqFilter<T> = {
   eq: (column: string, value: string) => EqFilter<T>;
 };
 
+type OrderedSelect<T> = PromiseLike<QueryResult<T[]>> & {
+  order: (
+    column: string,
+    options?: { ascending?: boolean }
+  ) => OrderedSelect<T>;
+  range: (from: number, to: number) => Promise<QueryResult<T[]>>;
+};
+
 type TableApi<T> = {
   insert: (values: Record<string, unknown> | Record<string, unknown>[]) => {
     select: (columns?: string) => {
@@ -196,7 +204,7 @@ type TableApi<T> = {
     order: (
       column: string,
       options?: { ascending?: boolean }
-    ) => Promise<QueryResult<T[]>>;
+    ) => OrderedSelect<T>;
     eq: (column: string, value: string) => EqFilter<T>;
     in: (
       column: string,
@@ -274,6 +282,33 @@ const persistFailed = (error: QueryError): DomainError => ({
   message: error.message
 });
 
+/** Requested Range width. A short page is not the end: PostgREST may cap below this. */
+const HYDRATE_PAGE_SIZE = 200;
+
+const selectAllVisibleRows = async <T>(
+  query: OrderedSelect<T>
+): Promise<DomainResult<T[]>> => {
+  const rows: T[] = [];
+
+  for (let from = 0; ;) {
+    const { data, error } = await query.range(from, from + HYDRATE_PAGE_SIZE - 1);
+    if (error) {
+      return {
+        data: null,
+        error: persistFailed(error)
+      };
+    }
+
+    const page = data ?? [];
+    if (page.length === 0) {
+      return ok(rows);
+    }
+
+    rows.push(...page);
+    from += page.length;
+  }
+};
+
 const refuseJoinerBillWrite = async (
   client: ConcertsClient,
   eventId: string
@@ -308,19 +343,21 @@ const attachOwnerNotes = async (
     return ok([]);
   }
 
-  const ids = concerts.map(concert => concert.id);
-  const { data, error } = await client
-    .from('concert_notes')
-    .select('concert_id, notes')
-    .in('concert_id', ids)
-    .order('concert_id', { ascending: true });
+  const listed = await selectAllVisibleRows(
+    client
+      .from('concert_notes')
+      .select('concert_id, notes')
+      .order('concert_id', { ascending: true })
+  );
 
-  if (error) {
+  if (listed.error || !listed.data) {
     return {
       data: null,
-      error: persistFailed(error)
+      error: listed.error
     };
   }
+
+  const data = listed.data;
 
   const notesById = new Map(
     (data ?? []).map(row => [row.concert_id, row.notes ?? null] as const)
@@ -342,19 +379,22 @@ const attachConcertArtists = async (
     return ok([]);
   }
 
-  const ids = concerts.map(concert => concert.id);
-  const { data, error } = await client
-    .from('concert_artists')
-    .select('concert_id, position, name')
-    .in('concert_id', ids)
-    .order('concert_id', { ascending: true });
+  const listed = await selectAllVisibleRows(
+    client
+      .from('concert_artists')
+      .select('concert_id, position, name')
+      .order('concert_id', { ascending: true })
+      .order('position', { ascending: true })
+  );
 
-  if (error) {
+  if (listed.error || !listed.data) {
     return {
       data: null,
-      error: persistFailed(error)
+      error: listed.error
     };
   }
+
+  const data = listed.data;
 
   const sorted = [...(data ?? [])].sort((left, right) => {
     const byConcert = left.concert_id.localeCompare(right.concert_id);
@@ -1696,23 +1736,27 @@ export const listConcertsForEventIds = async (
     return ok([]);
   }
 
-  const { data, error } = await client
-    .from('concerts')
-    .select(CONCERT_VISIBLE_COLUMNS)
-    .in('event_id', ids)
-    .order('date', { ascending: true });
+  const listed = await selectAllVisibleRows(
+    client
+      .from('concerts')
+      .select(CONCERT_VISIBLE_COLUMNS)
+      .order('date', { ascending: true })
+      .order('id', { ascending: true })
+  );
 
-  if (error) {
+  if (listed.error || !listed.data) {
     return {
       data: null,
       error: {
         ruleId: 'list_failed',
-        message: error.message
+        message: listed.error?.message ?? 'Failed to list concerts'
       }
     };
   }
 
-  const hydrated = await hydrateConcerts(client, data ?? []);
+  const wanted = new Set(ids);
+  const windowed = listed.data.filter(concert => wanted.has(concert.event_id));
+  const hydrated = await hydrateConcerts(client, windowed);
   if (hydrated.error || !hydrated.data) {
     return {
       data: null,

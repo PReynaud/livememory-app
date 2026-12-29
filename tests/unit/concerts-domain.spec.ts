@@ -25,10 +25,12 @@ import {
   EVENTS_LIST_WINDOW,
   nextEventsListWindowEnd,
   joinArtistDisplayLabel,
+  listArtistJournalConcerts,
   listConcertsForEvent,
   listConcertEventIds,
   listConcertsForEventIds,
   listOwnedConcerts,
+  listSouvenirConcerts,
   moveConcert,
   transparentSingleNightName,
   updateConcert,
@@ -124,6 +126,8 @@ const createMockConcertsClient = (options?: {
   attendanceInsertError?: QueryError;
   attendance?: AttendanceRecord[];
   members?: EventMemberRecord[];
+  maxRows?: number;
+  notesVisible?: boolean;
 }) => {
   const events = [...(options?.events ?? [])];
   const stages = [...(options?.stages ?? [])];
@@ -167,6 +171,40 @@ const createMockConcertsClient = (options?: {
   const attendanceInserts: Record<string, unknown>[] = [];
   let identityLookups = 0;
   let artistInsertFailsLeft = options?.concertArtistInsertFailCount ?? 0;
+  const inCalls: Array<{ table: string; column: string; values: readonly string[] }> = [];
+  const maxRows = options?.maxRows;
+  const notesVisible = options?.notesVisible ?? true;
+
+  const compareUnknown = (left: unknown, right: unknown) => {
+    if (typeof left === 'number' && typeof right === 'number') {
+      return left - right;
+    }
+
+    return String(left ?? '').localeCompare(String(right ?? ''));
+  };
+
+  const pageableQuery = <T extends Record<string, unknown>>(
+    rows: T[],
+    capUnranged = false
+  ) => {
+    const visible = capUnranged && maxRows !== undefined ? rows.slice(0, maxRows) : rows;
+    const promise = Promise.resolve({ data: visible, error: null });
+    return Object.assign(promise, {
+      order: (column: string, orderOptions?: { ascending?: boolean }) => {
+        const ascending = orderOptions?.ascending !== false;
+        const sorted = [...rows].sort((left, right) => {
+          const compared = compareUnknown(left[column], right[column]);
+          return ascending ? compared : -compared;
+        });
+        return pageableQuery(sorted, capUnranged);
+      },
+      range: async (from: number, to: number) => {
+        const sliced = rows.slice(from, to + 1);
+        const data = capUnranged && maxRows !== undefined ? sliced.slice(0, maxRows) : sliced;
+        return { data, error: null };
+      }
+    });
+  };
 
   const client = {
     from: (table: 'events' | 'concerts' | 'concert_artists' | 'attendance' | 'attendance_effective' | 'event_stages' | 'concert_notes' | 'event_members') => {
@@ -202,7 +240,9 @@ const createMockConcertsClient = (options?: {
             };
           },
           select: () => ({
-            order: async () => ({ data: concertArtists, error: null }),
+            order: (column: string, orderOptions?: { ascending?: boolean }) => (
+              pageableQuery(concertArtists as unknown as Record<string, unknown>[], true).order(column, orderOptions)
+            ),
             eq: (column: string, value: string) => ({
               maybeSingle: async () => ({
                 data: concertArtists.find(row => String(row[column as keyof ConcertArtistRecord]) === value) ?? null,
@@ -219,14 +259,17 @@ const createMockConcertsClient = (options?: {
                 order: async () => ({ data: [], error: null })
               })
             }),
-            in: (column: string, values: readonly string[]) => ({
-              order: async () => ({
-                data: concertArtists
-                  .filter(row => values.includes(String(row[column as keyof ConcertArtistRecord])))
-                  .sort((left, right) => left.position - right.position),
-                error: null
-              })
-            })
+            in: (column: string, values: readonly string[]) => {
+              inCalls.push({ table: 'concert_artists', column, values });
+              return {
+                order: async () => ({
+                  data: concertArtists
+                    .filter(row => values.includes(String(row[column as keyof ConcertArtistRecord])))
+                    .sort((left, right) => left.position - right.position),
+                  error: null
+                })
+              };
+            }
           }),
           update: () => ({
             eq: () => ({
@@ -261,19 +304,29 @@ const createMockConcertsClient = (options?: {
       }
 
       if (table === 'concert_notes') {
+        const noteRows = () => (
+          notesVisible
+            ? concerts.map(concert => ({
+                concert_id: concert.id,
+                notes: concert.notes ?? null
+              }))
+            : []
+        );
+
         return {
           select: () => ({
-            in: (_column: string, values: string[]) => ({
-              order: async () => ({
-                data: concerts
-                  .filter(concert => values.includes(concert.id))
-                  .map(concert => ({
-                    concert_id: concert.id,
-                    notes: concert.notes ?? null
-                  })),
-                error: null
-              })
-            })
+            order: (column: string, orderOptions?: { ascending?: boolean }) => (
+              pageableQuery(noteRows() as unknown as Record<string, unknown>[], true).order(column, orderOptions)
+            ),
+            in: (_column: string, values: string[]) => {
+              inCalls.push({ table: 'concert_notes', column: _column, values });
+              return {
+                order: async () => ({
+                  data: noteRows().filter(row => values.includes(row.concert_id)),
+                  error: null
+                })
+              };
+            }
           })
         };
       }
@@ -537,15 +590,28 @@ const createMockConcertsClient = (options?: {
             };
           };
 
+          const concertsPage = () => {
+            const query = pageableQuery(
+              concerts as unknown as Record<string, unknown>[],
+              true
+            );
+            return Object.assign(query, {
+              order: () => concertsPage()
+            });
+          };
+
           return {
-            order: async () => ({ data: concerts, error: null }),
+            order: () => concertsPage(),
             eq: (column: string, value: string) => concertEq([{ column, value }]),
-            in: (column: string, values: readonly string[]) => ({
-              order: async () => ({
-                data: concerts.filter(concert => values.includes(String(concert[column as keyof ConcertRecord]))),
-                error: null
-              })
-            })
+            in: (column: string, values: readonly string[]) => {
+              inCalls.push({ table: 'concerts', column, values });
+              return {
+                order: async () => ({
+                  data: concerts.filter(concert => values.includes(String(concert[column as keyof ConcertRecord]))),
+                  error: null
+                })
+              };
+            }
           };
         },
         update: (row: Record<string, unknown>) => {
@@ -638,7 +704,8 @@ const createMockConcertsClient = (options?: {
     stageInserts,
     stages,
     attendanceInserts,
-    attendanceRows
+    attendanceRows,
+    inCalls
   };
 };
 
@@ -3356,5 +3423,257 @@ describe('multi-artist createConcert identity', () => {
     expect(result.data).toBeNull();
     expect(result.error?.ruleId).toBe(CONCERT_RULE.duplicateArtists);
     expect(result.error?.message).toBe(CONCERT_RULE_MESSAGE.duplicateArtists);
+  });
+});
+
+const concertIdFor = (index: number) => {
+  return `aaaaaaaa-aaaa-4aaa-8aaa-${index.toString().padStart(12, '0')}`;
+};
+
+describe('concert hydrate without long id lists', () => {
+  it('hydrates 626 Concerts without putting those ids in a query string', async () => {
+    const concerts: ConcertRecord[] = Array.from({ length: 626 }, (_, index) => ({
+      id: concertIdFor(index + 1),
+      event_id: festivalRow.id,
+      owner_id: festivalRow.owner_id,
+      artist: `Artist ${index + 1}`,
+      date: '2026-08-20',
+      time: null,
+      place: 'Paris',
+      notes: index === 0 ? 'Owner memory' : null
+    }));
+
+    const { client, inCalls } = createMockConcertsClient({
+      events: [festivalRow],
+      concerts,
+      maxRows: 250
+    });
+
+    const listed = await listConcertsForEventIds(client, [festivalRow.id]);
+    expect(listed.error).toBeNull();
+    expect(listed.data).toHaveLength(626);
+    expect(listed.data?.find(row => row.id === concertIdFor(1))?.artists).toEqual(['Artist 1']);
+    expect(listed.data?.find(row => row.id === concertIdFor(1))?.notes).toBe('Owner memory');
+    expect(listed.data?.find(row => row.id === concertIdFor(626))?.artists).toEqual(['Artist 626']);
+    expect(inCalls.filter(call => call.values.length >= 626)).toEqual([]);
+    expect(inCalls.filter(call => call.table === 'concert_artists' || call.table === 'concert_notes')).toEqual([]);
+    expect(inCalls.filter(call => call.table === 'concerts')).toEqual([]);
+  });
+
+  it('pages the Event window Concerts select past max_rows', async () => {
+    const concerts: ConcertRecord[] = Array.from({ length: 626 }, (_, index) => ({
+      id: concertIdFor(index + 1),
+      event_id: index < 400 ? festivalRow.id : nightRow.id,
+      owner_id: festivalRow.owner_id,
+      artist: `Artist ${index + 1}`,
+      date: '2026-08-20',
+      time: null,
+      place: 'Paris'
+    }));
+
+    const { client, inCalls } = createMockConcertsClient({
+      events: [festivalRow, nightRow],
+      concerts,
+      maxRows: 250
+    });
+
+    const windowed = await listConcertsForEventIds(client, [nightRow.id]);
+    expect(windowed.error).toBeNull();
+    expect(windowed.data).toHaveLength(226);
+    expect(windowed.data?.find(row => row.id === concertIdFor(401))?.artist).toBe('Artist 401');
+    expect(windowed.data?.find(row => row.id === concertIdFor(626))?.artist).toBe('Artist 626');
+    expect(inCalls.filter(call => call.table === 'concerts')).toEqual([]);
+  });
+
+  it('hydrates 626 Concerts when maxRows is below the Range page size', async () => {
+    const concerts: ConcertRecord[] = Array.from({ length: 626 }, (_, index) => ({
+      id: concertIdFor(index + 1),
+      event_id: index < 400 ? festivalRow.id : nightRow.id,
+      owner_id: festivalRow.owner_id,
+      artist: `Artist ${index + 1}`,
+      date: '2026-08-20',
+      time: null,
+      place: 'Paris',
+      notes: index === 0 ? 'Owner memory' : null
+    }));
+
+    const { client, inCalls } = createMockConcertsClient({
+      events: [festivalRow, nightRow],
+      concerts,
+      maxRows: 100
+    });
+
+    const listed = await listConcertsForEventIds(client, [festivalRow.id, nightRow.id]);
+    expect(listed.error).toBeNull();
+    expect(listed.data).toHaveLength(626);
+    expect(listed.data?.find(row => row.id === concertIdFor(1))?.artists).toEqual(['Artist 1']);
+    expect(listed.data?.find(row => row.id === concertIdFor(1))?.notes).toBe('Owner memory');
+    expect(listed.data?.find(row => row.id === concertIdFor(626))?.artists).toEqual(['Artist 626']);
+
+    const windowed = await listConcertsForEventIds(client, [nightRow.id]);
+    expect(windowed.error).toBeNull();
+    expect(windowed.data).toHaveLength(226);
+    expect(windowed.data?.find(row => row.id === concertIdFor(401))?.artist).toBe('Artist 401');
+    expect(windowed.data?.find(row => row.id === concertIdFor(626))?.artist).toBe('Artist 626');
+    expect(inCalls.filter(call => call.table === 'concert_artists' || call.table === 'concert_notes' || call.table === 'concerts')).toEqual([]);
+  });
+
+  it('returns an empty Event window when no Concerts are visible', async () => {
+    const { client } = createMockConcertsClient({
+      events: [nightRow],
+      concerts: [],
+      maxRows: 100
+    });
+
+    const listed = await listConcertsForEventIds(client, [nightRow.id]);
+    expect(listed.error).toBeNull();
+    expect(listed.data).toEqual([]);
+  });
+
+  it('keeps multi-artist grouping ordered by position after paging', async () => {
+    const concert: ConcertRecord = {
+      id: concertIdFor(1),
+      event_id: festivalRow.id,
+      owner_id: festivalRow.owner_id,
+      artist: 'Cult of Luna and Julie Christmas',
+      artists: ['Cult of Luna', 'Julie Christmas'],
+      date: '2026-08-20',
+      time: '21:00',
+      place: 'Paris'
+    };
+    const extras: ConcertRecord[] = Array.from({ length: 260 }, (_, index) => ({
+      id: concertIdFor(index + 2),
+      event_id: festivalRow.id,
+      owner_id: festivalRow.owner_id,
+      artist: `Support ${index + 1}`,
+      artists: [`Support ${index + 1}`, `Guest ${index + 1}`],
+      date: '2026-08-21',
+      time: null,
+      place: 'Paris'
+    }));
+
+    const { client, concertArtists } = createMockConcertsClient({
+      events: [festivalRow],
+      concerts: [concert, ...extras],
+      maxRows: 250
+    });
+    concertArtists.reverse();
+
+    const listed = await listConcertsForEvent(client, festivalRow.id);
+    expect(listed.error).toBeNull();
+    const headliner = listed.data?.find(row => row.id === concert.id);
+    expect(headliner?.artists).toEqual(['Cult of Luna', 'Julie Christmas']);
+    expect(listed.data?.find(row => row.id === concertIdFor(261))?.artists)
+      .toEqual(['Support 260', 'Guest 260']);
+  });
+
+  it('falls back to the denormalized artist when no junction rows exist', async () => {
+    const concert: ConcertRecord = {
+      id: concertIdFor(1),
+      event_id: nightRow.id,
+      owner_id: nightRow.owner_id,
+      artist: 'Justice',
+      date: '2026-08-18',
+      time: '20:15',
+      place: 'Berlin'
+    };
+
+    const { client, concertArtists } = createMockConcertsClient({
+      events: [nightRow],
+      concerts: [concert]
+    });
+    concertArtists.splice(0, concertArtists.length);
+
+    const listed = await listConcertsForEvent(client, nightRow.id);
+    expect(listed.error).toBeNull();
+    expect(listed.data?.[0]?.artists).toEqual(['Justice']);
+  });
+
+  it('keeps notes owner-only and gives joiners null notes', async () => {
+    const concert: ConcertRecord = {
+      id: concertIdFor(1),
+      event_id: nightRow.id,
+      owner_id: nightRow.owner_id,
+      artist: 'Justice',
+      date: '2026-08-18',
+      time: '20:15',
+      place: 'Berlin',
+      notes: 'Private memory'
+    };
+
+    const owner = createMockConcertsClient({
+      events: [nightRow],
+      concerts: [concert]
+    });
+    const ownerListed = await listConcertsForEvent(owner.client, nightRow.id);
+    expect(ownerListed.error).toBeNull();
+    expect(ownerListed.data?.[0]?.notes).toBe('Private memory');
+
+    const joiner = createMockConcertsClient({
+      events: [nightRow],
+      concerts: [concert],
+      notesVisible: false
+    });
+    const joinerListed = await listConcertsForEvent(joiner.client, nightRow.id);
+    expect(joinerListed.error).toBeNull();
+    expect(joinerListed.data?.[0]?.notes).toBeNull();
+  });
+
+  it('loads an Event window without an unbounded event id list', async () => {
+    const first: ConcertRecord = {
+      id: concertIdFor(1),
+      event_id: festivalRow.id,
+      owner_id: festivalRow.owner_id,
+      artist: 'The Last Dinner Party',
+      date: '2026-08-20',
+      time: '20:15',
+      place: 'Paris'
+    };
+    const other: ConcertRecord = {
+      id: concertIdFor(2),
+      event_id: nightRow.id,
+      owner_id: nightRow.owner_id,
+      artist: 'Local Band',
+      date: '2026-08-18',
+      time: null,
+      place: 'Berlin'
+    };
+
+    const { client, inCalls } = createMockConcertsClient({
+      events: [festivalRow, nightRow],
+      concerts: [first, other]
+    });
+
+    const windowed = await listConcertsForEventIds(client, [festivalRow.id, '  ']);
+    expect(windowed.error).toBeNull();
+    expect(windowed.data?.map(concert => concert.artist)).toEqual(['The Last Dinner Party']);
+    expect(inCalls.filter(call => call.table === 'concerts')).toEqual([]);
+  });
+
+  it('keeps Souvenirs, artist journal, and owned list results in { data, error }', async () => {
+    const concert: ConcertRecord = {
+      id: concertIdFor(1),
+      event_id: nightRow.id,
+      owner_id: nightRow.owner_id,
+      artist: 'Justice',
+      date: '2026-08-18',
+      time: '20:15',
+      place: 'Berlin'
+    };
+    const { client } = createMockConcertsClient({
+      events: [nightRow],
+      concerts: [concert]
+    });
+
+    const owned = await listOwnedConcerts(client);
+    const souvenirs = await listSouvenirConcerts(client);
+    const journal = await listArtistJournalConcerts(client);
+
+    expect(owned).toEqual(expect.objectContaining({ error: null }));
+    expect(owned.data?.[0]?.artists).toEqual(['Justice']);
+    expect(souvenirs.error).toBeNull();
+    expect(souvenirs.data?.[0]?.artists).toEqual(['Justice']);
+    expect(journal.error).toBeNull();
+    expect(journal.data?.[0]?.artists).toEqual(['Justice']);
   });
 });
